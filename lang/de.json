@@ -31,5 +31,7 @@
   "stw_missing": "fehlt",
   "stw_stale": "; veraltet seit ",
   "stw_prs_not_read": "Pull Requests nicht gelesen",
-  "stw_issues_not_read": "Issues nicht gelesen"
+  "stw_issues_not_read": "Issues nicht gelesen",
+  "stw_summary": "Zusammenfassung:",
+  "stw_all": "Gesamt"
 }

@@ -309,10 +309,10 @@ func TestBriefingBlockInEachLanguage(t *testing.T) {
 	cases := []struct {
 		code                                         string
 		heading, stand, counts, actions, notes, none string
-		stale, otherWord                             string
+		stale, otherWord, summary, all               string
 	}{
-		{"en", "## stw facts", "As of 2026-11-04 10:00, source: stw status --json", "Counts:", "Action items (", "Notes (", "- none", "; stale since 2026-11-04 10:00", "stw-Fakten"},
-		{"de", "## stw-Fakten", "Stand 2026-11-04 10:00, Quelle: stw status --json", "Zähler:", "Handlungspunkte (", "Hinweise (", "- keine", "; veraltet seit 2026-11-04 10:00", "stw facts"},
+		{"en", "## stw facts", "As of 2026-11-04 10:00, source: stw status --json", "Counts:", "Action items (", "Notes (", "- none", "; stale since 2026-11-04 10:00", "stw-Fakten", "Summary: ", "- All: "},
+		{"de", "## stw-Fakten", "Stand 2026-11-04 10:00, Quelle: stw status --json", "Zähler:", "Handlungspunkte (", "Hinweise (", "- keine", "; veraltet seit 2026-11-04 10:00", "stw facts", "Zusammenfassung: ", "- Gesamt: "},
 	}
 	for _, c := range cases {
 		t.Run(c.code, func(t *testing.T) {
@@ -323,7 +323,7 @@ func TestBriefingBlockInEachLanguage(t *testing.T) {
 			if rc != 0 {
 				t.Fatalf("rc %d %q %q", rc, out, se)
 			}
-			for _, w := range []string{c.heading, c.stand, c.counts, c.actions, c.notes} {
+			for _, w := range []string{c.heading, c.stand, c.counts, c.actions, c.notes, c.summary, c.all} {
 				if !strings.Contains(board, w) {
 					t.Errorf("board lacks %q:\n%s", w, board)
 				}

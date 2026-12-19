@@ -315,9 +315,9 @@ func renderStw(d *stwDoc, stand string) []string {
 			}
 		}
 		if d.Totals == nil {
-			out = append(out, "- All: "+active.w("stw_no_counts"))
+			out = append(out, "- "+active.w("stw_all")+": "+active.w("stw_no_counts"))
 		} else {
-			out = append(out, "- All: "+countsText(d.Totals))
+			out = append(out, "- "+active.w("stw_all")+": "+countsText(d.Totals))
 		}
 	}
 	items := actionItems(d)
@@ -367,7 +367,7 @@ func renderStw(d *stwDoc, stand string) []string {
 	if d.Github != nil && !*d.Github {
 		sum += active.w("stw_no_github")
 	}
-	return append(out, "", "Summary: "+sum)
+	return append(out, "", active.w("stw_summary")+" "+sum)
 }
 
 // ---- running stw ----

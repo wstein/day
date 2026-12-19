@@ -31,5 +31,7 @@
   "stw_missing": "missing",
   "stw_stale": "; stale since ",
   "stw_prs_not_read": "pull requests not read",
-  "stw_issues_not_read": "issues not read"
+  "stw_issues_not_read": "issues not read",
+  "stw_summary": "Summary:",
+  "stw_all": "All"
 }

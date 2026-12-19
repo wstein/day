@@ -431,10 +431,10 @@ chk "briefing: exit 0" eq "$RC" 0
 chk "briefing: Stand-Zeile" has "$(cat "$BR/DAYBOARD.md")" "Stand 2026-11-11 14:05, Quelle: stw status --json (schema 2)"
 chk "briefing: Überschrift im Block" eq "$(grep -c '^## stw-Fakten$' "$BR/DAYBOARD.md")" 1
 chk "briefing: Zählzeile je Repo" has "$(cat "$BR/DAYBOARD.md")" "- workharbor: PRs 1 (bot 0) | Issues 0 (bug 0) | Branches 4/4 | Worktrees 0 | Stash 1"
-chk "briefing: Zählzeile All" has "$(cat "$BR/DAYBOARD.md")" "- All: PRs 4 (bot 1) | Issues 7 (bug 2) | Branches 15/19 | Worktrees 3 | Stash 1"
+chk "briefing: Zählzeile All" has "$(cat "$BR/DAYBOARD.md")" "- Gesamt: PRs 4 (bot 1) | Issues 7 (bug 2) | Branches 15/19 | Worktrees 3 | Stash 1"
 chk "briefing: Handlungspunkte" has "$(cat "$BR/DAYBOARD.md")" "Repos mit Aufmerksamkeit (2):"
 chk "briefing: Handlungspunkt Text" has "$(cat "$BR/DAYBOARD.md")" "- sourcesteward: unstaged, behind"
-chk "briefing: Summary" has "$(cat "$BR/DAYBOARD.md")" "Summary: 2 von 3 Repos brauchen Aufmerksamkeit"
+chk "briefing: Summary" has "$(cat "$BR/DAYBOARD.md")" "Zusammenfassung: 2 von 3 Repos brauchen Aufmerksamkeit"
 chk "briefing: Text vor dem Block byte-gleich" cmp -s "$T/br.head" <(head -n "$(wc -l < "$T/br.head")" "$BR/DAYBOARD.md")
 chk "briefing: Marker genau einmal" eq "$(grep -cxF -e '<!-- stw:begin -->' -e '<!-- stw:end -->' "$BR/DAYBOARD.md")" 2
 chk "briefing: Datei endet mit end-Marker" eq "$(tail -1 "$BR/DAYBOARD.md")" "<!-- stw:end -->"
@@ -461,14 +461,14 @@ B2="$T/br2"; mkboard "$B2" 2026-11-11 0 0 0
 brun "$FX/real-rust-offline.json" --dir "$B2"
 chk "briefing offline: n/a statt 0" has "$(cat "$B2/DAYBOARD.md")" "- ws: PRs n/a | Issues n/a | Branches 1/1 | Worktrees 0 | Stash 0"
 chk "briefing no-remote: n/a" has "$(cat "$B2/DAYBOARD.md")" "- sub: PRs n/a | Issues n/a | Branches 2/1 | Worktrees 0 | Stash 1"
-chk "briefing offline: Total n/a" has "$(cat "$B2/DAYBOARD.md")" "- All: PRs n/a | Issues n/a | Branches 3/2 | Worktrees 0 | Stash 1"
+chk "briefing offline: Total n/a" has "$(cat "$B2/DAYBOARD.md")" "- Gesamt: PRs n/a | Issues n/a | Branches 3/2 | Worktrees 0 | Stash 1"
 chk "briefing offline: GitHub nicht gelesen" has "$(cat "$B2/DAYBOARD.md")" "GitHub nicht gelesen"
 chk "briefing offline: Hinweis mit Text" has "$(cat "$B2/DAYBOARD.md")" "- GitHub not read: --offline"
 chk "briefing offline: nie PRs 0" eq "$(grep -c 'PRs 0' "$B2/DAYBOARD.md")" 0
 brun "$FX/rust-notices.json" --dir "$B2"
 chk "briefing failed: ? statt 0" has "$(cat "$B2/DAYBOARD.md")" "- alpha: PRs ? | Issues ? | Branches ?/? | Worktrees ? | Stash ?"
 chk "briefing failed: Issues failed bei ok-PRs" has "$(cat "$B2/DAYBOARD.md")" "- gamma: PRs 1 (bot 0) | Issues ? | Branches 3/3"
-chk "briefing failed: Total ?" has "$(cat "$B2/DAYBOARD.md")" "- All: PRs ? | Issues ? | Branches ?/? | Worktrees ? | Stash ?"
+chk "briefing failed: Total ?" has "$(cat "$B2/DAYBOARD.md")" "- Gesamt: PRs ? | Issues ? | Branches ?/? | Worktrees ? | Stash ?"
 chk "briefing Hinweise: Anzahl" has "$(cat "$B2/DAYBOARD.md")" "Hinweise (abgeleitet, 4):"
 chk "briefing Hinweise: PR-Fehler mit Text" has "$(cat "$B2/DAYBOARD.md")" "- beta: Pull Requests nicht gelesen (rate limit exceeded)"
 chk "briefing Hinweise: Issues nicht gelesen" has "$(cat "$B2/DAYBOARD.md")" "- gamma: Issues nicht gelesen"
@@ -492,9 +492,9 @@ brun "$FX/real-rust.json" --dir "$B2"
 chk "echt Rust (ohne Token): Zähler n/a, Branches" has "$(cat "$B2/DAYBOARD.md")" "- sub: PRs n/a | Issues n/a | Branches 2/1 | Worktrees 0 | Stash 1"
 chk "echt Rust: Kennzeichnung der Herkunft" has "$(cat "$B2/DAYBOARD.md")" "Repos mit Aufmerksamkeit (2):"
 chk "echt Rust: Hinweis abgeleitet, GitHub-Notiz gekürzt" has "$(cat "$B2/DAYBOARD.md")" "- GitHub not read: no GitHub token found"
-chk "echt Rust: Summary" has "$(cat "$B2/DAYBOARD.md")" "Summary: 2 von 2 Repos brauchen Aufmerksamkeit; GitHub nicht gelesen"
+chk "echt Rust: Summary" has "$(cat "$B2/DAYBOARD.md")" "Zusammenfassung: 2 von 2 Repos brauchen Aufmerksamkeit; GitHub nicht gelesen"
 brun "$FX/real-go.json" --dir "$B2"
-chk "echt Go (actions+counts+totals): Zähler" has "$(cat "$B2/DAYBOARD.md")" "- All: PRs n/a | Issues n/a | Branches 3/2 | Worktrees 0 | Stash 1"
+chk "echt Go (actions+counts+totals): Zähler" has "$(cat "$B2/DAYBOARD.md")" "- Gesamt: PRs n/a | Issues n/a | Branches 3/2 | Worktrees 0 | Stash 1"
 chk "echt Go: Handlungspunkte nach Priorität" eq "$(grep -A1 '^Handlungspunkte' "$B2/DAYBOARD.md" | tail -1)" "- yellow local-no-upstream sub: branch feature has no upstream"
 chk "echt Go: Hinweise ohne abgeleitet" has "$(cat "$B2/DAYBOARD.md")" "Hinweise (1):"
 chk "echt Go: Notiz mit Code" has "$(cat "$B2/DAYBOARD.md")" "- not-github-origin: origin is not a GitHub repository"
@@ -521,7 +521,7 @@ chk "briefing Marker im Fremdtext: kein <!-- im Block" eq "$(sed -n '/^## stw-Fa
 chk "briefing Marker im Fremdtext: entschärft" has "$(cat "$B3/DAYBOARD.md")" '&lt;!-- stw:end --&gt;'
 chk "briefing Marker im Fremdtext: keine neue Überschrift" eq "$(grep -c '^## ' "$B3/DAYBOARD.md")" 6
 chk "briefing Marker im Fremdtext: kein gefälschter Eintrag" eq "$(grep -c '^- fake entry' "$B3/DAYBOARD.md")" 0
-chk "briefing Marker im Fremdtext: jede Fremdzeile beginnt mit '- '" eq "$(sed -n '/^Zähler:/,/^Summary/p' "$B3/DAYBOARD.md" | grep -v -e '^$' -e '^- ' -e '^Zähler:' -e '^Repos mit' -e '^Handlungspunkte' -e '^Hinweise' -e '^Summary' | wc -l | tr -d ' ')" 0
+chk "briefing Marker im Fremdtext: jede Fremdzeile beginnt mit '- '" eq "$(sed -n '/^Zähler:/,/^Zusammenfassung/p' "$B3/DAYBOARD.md" | grep -v -e '^$' -e '^- ' -e '^Zähler:' -e '^Repos mit' -e '^Handlungspunkte' -e '^Hinweise' -e '^Zusammenfassung' | wc -l | tr -d ' ')" 0
 run check --dir "$B3" --date 2026-11-11
 chk "briefing Marker im Fremdtext: check danach sauber" eq "$RC" 0
 chk "briefing Marker im Fremdtext: Länge der Zeilen begrenzt" eq "$(awk 'length($0)>400' "$B3/DAYBOARD.md" | wc -l | tr -d ' ')" 0
@@ -535,7 +535,7 @@ chk "Schema 3: exit 0" eq "$RC" 0
 chk "Schema 3: klare Zeile mit gelesener und erwarteter Version" has "$OUT" "stw status nicht verfügbar: schema_version 3 gelesen, 2 erwartet"
 chk "Schema 3: alter Block bleibt (nur Stand-Zeile anders)" cmp -s "$T/b4.ns" <(nostand "$B4")
 chk "Schema 3: Vermerk in der Stand-Zeile" has "$(cat "$B4/DAYBOARD.md")" "Stand 2026-11-11 14:05, Quelle: stw status --json (schema 2); veraltet seit 2026-11-11 15:30: schema_version 3 gelesen, 2 erwartet"
-chk "Schema 3: Block zeigt weiter die alten Zahlen" has "$(cat "$B4/DAYBOARD.md")" "- All: PRs 4 (bot 1)"
+chk "Schema 3: Block zeigt weiter die alten Zahlen" has "$(cat "$B4/DAYBOARD.md")" "- Gesamt: PRs 4 (bot 1)"
 S=$(sum "$B4/DAYBOARD.md")
 OUT=$("$DAY" briefing "$FX/wrong-schema.json" --dir "$B4" --date 2026-11-11 --time 17:00 2>&1)
 chk "Schema 3 erneut: Vermerk bleibt, Datei unverändert" eq "$(sum "$B4/DAYBOARD.md")" "$S"
@@ -615,7 +615,7 @@ mkstub ok 'printf "%s\n" "$@" > "'"$T"'/stub.log.args"; env > "'"$T"'/stub.log.e
 B10="$T/br10"; mkboard "$B10" 2026-11-11 0 0 0
 OUT=$(PATH="$T/stub/ok:$PATH" DAY_SECRET=geheim GIT_DIR=/nix "$DAY" briefing --dir "$B10" --date 2026-11-11 --time 14:05 2>&1); RC=$?
 chk "stw-Aufruf: exit 0" eq "$RC" 0
-chk "stw-Aufruf: Block geschrieben" has "$(cat "$B10/DAYBOARD.md")" "- All: PRs 4 (bot 1)"
+chk "stw-Aufruf: Block geschrieben" has "$(cat "$B10/DAYBOARD.md")" "- Gesamt: PRs 4 (bot 1)"
 chk "stw-Aufruf: Argumente status --json" eq "$(tr '\n' ' ' < "$T/stub.log.args")" "status --json "
 chk "stw-Aufruf: fremde Variable nicht durchgereicht" eq "$(grep -c -e DAY_SECRET -e GIT_DIR "$T/stub.log.env")" 0
 chk "stw-Aufruf: PATH und HOME durchgereicht" eq "$(grep -c -e '^PATH=' -e '^HOME=' "$T/stub.log.env")" 2
@@ -626,7 +626,7 @@ mkdir -p "$T/nopath"
 OUT=$(PATH="$T/nopath" "$DAY" briefing --dir "$B10" --date 2026-11-11 --time 14:05 2>&1); RC=$?
 chk "stw fehlt: exit 0, klare Zeile" eq "$RC$(has "$OUT" 'stw status nicht verfügbar: stw nicht im PATH gefunden' && echo y)" "0y"
 chk "stw fehlt: alter Block bleibt, veraltet vermerkt" has "$(cat "$B10/DAYBOARD.md")" "; veraltet seit 2026-11-11 14:05: stw nicht im PATH gefunden"
-chk "stw fehlt: Zähler des alten Blocks stehen noch" has "$(cat "$B10/DAYBOARD.md")" "- All: PRs 4 (bot 1)"
+chk "stw fehlt: Zähler des alten Blocks stehen noch" has "$(cat "$B10/DAYBOARD.md")" "- Gesamt: PRs 4 (bot 1)"
 mkstub fail 'echo boom >&2; exit 3'
 OUT=$(PATH="$T/stub/fail:$PATH" "$DAY" briefing --dir "$B10" --date 2026-11-11 --time 14:05 2>&1); RC=$?
 chk "stw scheitert: exit 0, Exit-Code und stderr in der Zeile" eq "$RC$(has "$OUT" 'stw status nicht verfügbar: stw endete mit Exit 3: boom' && echo y)" "0y"
@@ -674,7 +674,7 @@ chk "stw Exit 3 mit gültigem JSON: nicht verwendet, veraltet" eq "$(has "$OUT" 
 mkstub bigerr 'head -c 100000 /dev/zero | tr "\0" x >&2; cat "'"$FX"'/rust-online.json"'
 mkboard "$WS14/dayboard" 2026-11-11 0 0 0
 OUT=$(PATH="$T/stub/bigerr:$PATH" "$DAY" briefing --dir "$WS14/dayboard" --date 2026-11-11 --time 14:05 2>&1)
-chk "stderr über 64 KiB verwirft gültiges JSON nicht" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- All: PRs 4 (bot 1)"
+chk "stderr über 64 KiB verwirft gültiges JSON nicht" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- Gesamt: PRs 4 (bot 1)"
 mkstub bigout 'head -c 17825792 /dev/zero | tr "\0" " "'
 OUT=$(PATH="$T/stub/bigout:$PATH" "$DAY" briefing --dir "$WS14/dayboard" --date 2026-11-11 --time 14:05 2>&1); RC=$?
 chk "stw-Ausgabe über 16 MiB: abgelehnt" eq "$RC$(has "$OUT" 'stw status nicht verfügbar: Ausgabe größer als 16 MiB' && echo y)" "0y"
@@ -707,7 +707,7 @@ sed 's/^## Jetzt$/&\
 - neuer Eintrag während des Laufs/' "$WS14/dayboard/DAYBOARD.md" > "$T/race.tmp" && cp "$T/race.tmp" "$WS14/dayboard/DAYBOARD.md"
 wait "$RP"
 chk "Rennen: Eintrag aus der Zwischenzeit bleibt" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- neuer Eintrag während des Laufs"
-chk "Rennen: Block trotzdem geschrieben" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- All: PRs 4 (bot 1)"
+chk "Rennen: Block trotzdem geschrieben" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- Gesamt: PRs 4 (bot 1)"
 mkboard "$WS14/dayboard" 2026-11-11 0 0 0
 ( PATH="$T/stub/slowok:$PATH" "$DAY" briefing --dir "$WS14/dayboard" --date 2026-11-11 --time 14:05 > "$T/race.out" 2>&1 ) &
 RP=$!; sleep 0.5; sed '/stw:end/d' "$WS14/dayboard/DAYBOARD.md" > "$T/race.tmp" && cp "$T/race.tmp" "$WS14/dayboard/DAYBOARD.md"; wait "$RP"
@@ -715,7 +715,7 @@ chk "Rennen: Marker in der Zwischenzeit zerstört: nichts geschrieben" eq "$(gre
 # Marker eingerückt: toleriert
 mkboard "$WS14/dayboard" 2026-11-11 0 0 0; edit "$WS14/dayboard" 's/^<!-- stw:/  <!-- stw:/'
 brun "$FX/rust-online.json" --dir "$WS14/dayboard"
-chk "eingerückte Marker werden erkannt" eq "$RC$(has "$(cat "$WS14/dayboard/DAYBOARD.md")" '- All: PRs 4 (bot 1)' && echo y)" "0y"
+chk "eingerückte Marker werden erkannt" eq "$RC$(has "$(cat "$WS14/dayboard/DAYBOARD.md")" '- Gesamt: PRs 4 (bot 1)' && echo y)" "0y"
 chk "eingerückte Marker: nicht doppelt angehängt" eq "$(grep -c 'stw:begin' "$WS14/dayboard/DAYBOARD.md")" 1
 # Dateimodi 0644 und 0640
 for MODE in 644 640; do mkboard "$WS14/dayboard" 2026-11-11 0 0 0; chmod $MODE "$WS14/dayboard/DAYBOARD.md"; brun "$FX/rust-online.json" --dir "$WS14/dayboard"
@@ -736,7 +736,7 @@ chk "Gründe auf fünf begrenzt" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- r0
 mkboard "$WS14/dayboard" 2026-11-11 0 0 0; sed 's/$/\r/' "$WS14/dayboard/DAYBOARD.md" > "$T/crlf.md"; cp "$T/crlf.md" "$WS14/dayboard/DAYBOARD.md"
 brun "$FX/rust-online.json" --dir "$WS14/dayboard"
 chk "CRLF-Board: jede Zeile endet auf CR" eq "$(grep -vc "$(printf '\r')\$" "$WS14/dayboard/DAYBOARD.md")" 0
-chk "CRLF-Board: Block geschrieben" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- All: PRs 4 (bot 1)"
+chk "CRLF-Board: Block geschrieben" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "- Gesamt: PRs 4 (bot 1)"
 OUT=$("$DAY" briefing "$FX/wrong-schema.json" --dir "$WS14/dayboard" --date 2026-11-11 --time 15:00 2>&1)
 chk "CRLF-Board: Stand-Vermerk vor dem CR" has "$(cat "$WS14/dayboard/DAYBOARD.md")" "erwartet$(printf '\r')"
 chk "CRLF-Board: Stand-Zeile endet nicht auf CR im Vermerk" eq "$(grep -c "$(printf '\r'); veraltet" "$WS14/dayboard/DAYBOARD.md")" 0
