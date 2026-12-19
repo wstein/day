@@ -34,7 +34,7 @@ func decWS(t *testing.T, register string) (ws, dir string) {
 	}
 	files := map[string]string{
 		filepath.Join(dir, "DAYBOARD.md"): template("2026-11-18"),
-		filepath.Join(dir, "LOGBOOK.md"):  logbook,
+		filepath.Join(dir, "LOGBOOK.md"):  active.logbook(),
 		filepath.Join(notes, "Goals.md"):  "---\ntags: [\"type/decision\", \"status/decided\"]\n---\nx\n",
 	}
 	if register != "" {

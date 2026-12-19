@@ -20,31 +20,17 @@ import (
 	"unicode/utf8"
 )
 
-var secs = []string{"Jetzt", "Heute", "Wartet auf Owner", "Geparkt", "Erledigt heute"}
-var limits = map[string]int{"Jetzt": 1, "Heute": 3, "Wartet auf Owner": 5}
-
 const (
-	begin   = "<!-- stw:begin -->"
-	end     = "<!-- stw:end -->"
-	maxLen  = 240
-	logbook = "# Logbuch\n\nHinweis: append-only. Pro Tag ein Block `## JJJJ-MM-TT`, nichts Bestehendes ändern.\n"
-	backlog = "# Backlog\n\nRegeln: eine Zeile pro Eintrag (Was, Fertig wenn, Ziel, Link). Nicht Jetzt/Heute; was dran ist, geht ins Dayboard.\n\n## Next\n\n## Later\n\n## Ideas\n"
+	begin  = "<!-- stw:begin -->"
+	end    = "<!-- stw:end -->"
+	maxLen = 240
 )
-
-var headRe = regexp.MustCompile(`^# Dayboard \(Stand (\d{4}-\d{2}-\d{2})\)$`)
 
 type die string
 
 func (d die) Error() string { return string(d) }
 
-func template(day string) string {
-	var b strings.Builder
-	for _, n := range secs {
-		fmt.Fprintf(&b, "\n## %s\n", n)
-	}
-	return fmt.Sprintf("# Dayboard (Stand %s)\n\nRegeln: eine Zeile pro Eintrag (Was, Fertig wenn, Ziel, Link)."+
-		"\nJetzt max 1, Heute max 3, Wartet auf Owner max 5 Einträge.\n%s\n%s\n%s\n", day, b.String(), begin, end)
-}
+func template(day string) string { return active.template(day) }
 
 type result struct {
 	rc       int
@@ -262,6 +248,7 @@ func realpath(p string) string {
 
 type args struct {
 	cmd, dir, date, seed string
+	lang                 string          // language code from --lang (see langs.go)
 	chartroom            string          // check, decisions: folder of the chartroom notes (default <workspace>/chartroom/notes)
 	sub, status, scope   string          // decisions: subcommand, filter/new row fields
 	by, text, source     string          // decisions add: new row fields
@@ -303,12 +290,19 @@ func cmdInit(a args) int {
 			panic(die("nicht schreibbar: " + err.Error()))
 		}
 	}
-	board := template(a.date)
+	board := active.template(a.date)
 	if haveSeed {
 		board = seed
 	}
 	names := []string{"DAYBOARD.md", "LOGBOOK.md", "BACKLOG.md"}
-	texts := []string{board, logbook, backlog}
+	texts := []string{board, active.logbook(), active.backlog()}
+	if a.lang != "" && active.code != defaultLang {
+		// Later commands must know the language: the file holds it (a flag or $DAY_LANG alone would be forgotten).
+		names, texts = append(names, langFile), append(texts, active.code+"\n")
+		if b, err := os.ReadFile(filepath.Join(d, langFile)); err == nil && strings.TrimSpace(string(b)) != active.code {
+			fmt.Printf("Warnung: %s nennt %s, die neuen Dateien sind %s\n", langFile, strings.TrimSpace(string(b)), active.code)
+		}
+	}
 	var created []string
 	for i, name := range names {
 		p := filepath.Join(d, name)
@@ -358,8 +352,11 @@ func cmdRollover(a args) int {
 	d := a.dir
 	bp, lp := filepath.Join(d, "DAYBOARD.md"), filepath.Join(d, "LOGBOOK.md")
 	lines := strings.Split(read(bp), "\n")
-	m := headRe.FindStringSubmatch(strings.TrimRight(lines[0], "\r"))
+	m := active.headRe().FindStringSubmatch(strings.TrimRight(lines[0], "\r"))
 	if m == nil {
+		if o := otherHead(lines[0]); o != "" {
+			panic(rejection(wrongBoardLang(o)))
+		}
 		panic(die("Kopfzeile fehlt oder ist ungültig: " + bp))
 	}
 	old := m[1]
@@ -372,9 +369,9 @@ func cmdRollover(a args) int {
 		panic(die("Git-Identität fehlt: DAY_GIT_NAME/DAY_GIT_EMAIL setzen oder global user.name/user.email konfigurieren"))
 	}
 	secMap := sections(lines)
-	se, have := secMap["Erledigt heute"]
+	se, have := secMap[active.sec(4)]
 	if !have {
-		panic(die("Abschnitt 'Erledigt heute' fehlt"))
+		panic(rejection(fmt.Sprintf("Abschnitt `%s` fehlt (%s)", active.sec(4), langHint())))
 	}
 	s, e := se[0], se[1]
 	var done []string
@@ -390,8 +387,8 @@ func cmdRollover(a args) int {
 		span = []string{""}
 	}
 	nw := append(append(append([]string{}, lines[:s]...), span...), lines[e:]...)
-	nw[0] = "# Dayboard (Stand " + a.date + ")"
-	log := logbook
+	nw[0] = active.headLine(a.date)
+	log := active.logbook()
 	if exists(lp) {
 		log = read(lp)
 	}
@@ -452,6 +449,7 @@ func checkLedger(dir, today string) (findings []string, open int, old []string) 
 	}
 	now, _ := time.Parse("2006-01-02", today)
 	text := strings.TrimPrefix(string(b), "\ufeff")
+	wrongTitle := false
 	commentFrom := 0 // line number of an open "<!--", 0 when none
 	for i, l := range strings.Split(text, "\n") {
 		bad := func(why string) {
@@ -463,6 +461,10 @@ func checkLedger(dir, today string) (findings []string, open int, old []string) 
 			t = t[len("<!--"):]
 		} else if commentFrom == 0 {
 			if t == "" || strings.HasPrefix(t, "#") {
+				if o := otherTitle(t, "ledger_title"); o != "" && !wrongTitle {
+					wrongTitle = true
+					bad(fmt.Sprintf("Überschrift ist in Sprache %s, erwartet `%s` (%s)", o, active.w("ledger_title"), langHint()))
+				}
 				continue
 			}
 			m := ledgerRe.FindStringSubmatch(t)
@@ -551,17 +553,26 @@ func markerFindings(b, en []int) []string {
 func cmdCheck(a args) int {
 	lines := strings.Split(read(filepath.Join(a.dir, "DAYBOARD.md")), "\n")
 	var f []string
-	m := headRe.FindStringSubmatch(strings.TrimRight(lines[0], "\r"))
+	m := active.headRe().FindStringSubmatch(strings.TrimRight(lines[0], "\r"))
+	wrong := ""
 	if m == nil {
-		f = append(f, "Kopfzeile: fehlt oder ist ungültig")
+		if wrong = otherHead(lines[0]); wrong != "" {
+			f = append(f, "Kopfzeile: "+wrongBoardLang(wrong))
+		} else {
+			f = append(f, fmt.Sprintf("Kopfzeile: fehlt oder ist ungültig (erwartet `%s`; %s)", active.headLine("YYYY-MM-DD"), langHint()))
+		}
 	} else if m[1] != a.date {
 		f = append(f, fmt.Sprintf("Kopfzeile: Datum %s ungleich heute %s", m[1], a.date))
 	}
 	sm := sections(lines)
-	for _, n := range secs {
+	for i := range secKeys {
+		if wrong != "" {
+			break // one finding says it all
+		}
+		n := active.sec(i)
 		se, have := sm[n]
 		if !have {
-			f = append(f, n+": Abschnitt fehlt")
+			f = append(f, fmt.Sprintf("%s: Abschnitt fehlt (erwartet `%s`; %s)", n, n, langHint()))
 			continue
 		}
 		entries := 0
@@ -579,7 +590,7 @@ func cmdCheck(a args) int {
 				f = append(f, fmt.Sprintf("%s: Zeile %d hat %d Zeichen (max %d)", n, i+1, c, maxLen))
 			}
 		}
-		if lim, has := limits[n]; has && entries > lim {
+		if lim, has := limitByKey[secKeys[i]]; has && entries > lim {
 			f = append(f, fmt.Sprintf("%s: %d Einträge (max %d)", n, entries, lim))
 		}
 	}
@@ -684,6 +695,9 @@ const usage = `usage: day [-h] {init,rollover,check,briefing,decisions} ...
 
 --dir: Dayboard-Verzeichnis (Default $DAY_DIR, sonst ./dayboard im Haupt-Checkout des Git-Repos; init legt es an)
 --date: Datum JJJJ-MM-TT (Default heute, zum Testen)
+--lang: Sprache der Dateien (en, de). Rangfolge: --lang, $DAY_LANG, Datei .day-lang im Dayboard-Ordner, sonst en.
+        Eine Datei ist in genau einer Sprache; Dateien der anderen Sprache werden abgelehnt (Exit 1).
+        init --lang de legt zusätzlich .day-lang an.
 `
 
 func argErr(msg string) {
@@ -747,6 +761,8 @@ func parse(argv []string) args {
 			if _, err := time.Parse("2006-01-02", a.date); err != nil {
 				argErr("argument --date: JJJJ-MM-TT erwartet: " + a.date)
 			}
+		case o == "--lang":
+			a.lang = need()
 		case o == "--chartroom" && (a.cmd == "check" || a.cmd == "decisions"):
 			a.chartroom = need()
 		case o == "--status" && a.sub == "list":
@@ -830,6 +846,11 @@ func run(argv []string) (rc int) {
 	}
 	defer func() {
 		if r := recover(); r != nil {
+			if rj, ok := r.(rejection); ok {
+				fmt.Fprintf(os.Stderr, "day: %s\n", string(rj))
+				rc = 1
+				return
+			}
 			d, ok := r.(die)
 			if !ok {
 				panic(r)
@@ -838,6 +859,7 @@ func run(argv []string) (rc int) {
 			rc = 2
 		}
 	}()
+	active, _ = resolveLang(a.lang, a.dir)
 	switch a.cmd {
 	case "init":
 		return cmdInit(a)
