@@ -1,0 +1,17 @@
+{
+  "sec_now": "Jetzt",
+  "sec_today": "Heute",
+  "sec_waiting": "Wartet auf Owner",
+  "sec_parked": "Geparkt",
+  "sec_done": "Erledigt heute",
+  "head_word": "Stand",
+  "board_rules": "Regeln: eine Zeile pro Eintrag (Was, Fertig wenn, Ziel, Link).",
+  "board_limits": "Jetzt max 1, Heute max 3, Wartet auf Owner max 5 Einträge.",
+  "done_when": "; Fertig wenn",
+  "logbook_title": "# Logbuch",
+  "logbook_note": "Hinweis: append-only. Pro Tag ein Block `## JJJJ-MM-TT`, nichts Bestehendes ändern.",
+  "backlog_rules": "Regeln: eine Zeile pro Eintrag (Was, Fertig wenn, Ziel, Link). Nicht Jetzt/Heute; was dran ist, geht ins Dayboard.",
+  "ledger_title": "# Schuldenbuch",
+  "decisions_title": "# Entscheidungsregister",
+  "superseded_by": "ersetzt durch"
+}
