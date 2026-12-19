@@ -26,7 +26,6 @@ import (
 
 const (
 	stwSchema    = 2                // the only schema_version of stw status --json that day reads
-	stwHeading   = "## stw-Fakten"  // heading inside the markers
 	stwTimeout   = 60 * time.Second // limit for the stw run; $DAY_STW_TIMEOUT_SEC overrides it (tests)
 	stwMaxBytes  = 16 << 20
 	briefingTopN = 10 // action items shown
@@ -190,7 +189,7 @@ func numText(n *int) string {
 // something that was not read.
 func srcText(label string, s *stwSrc, sub string) string {
 	if s == nil {
-		return label + " fehlt"
+		return label + " " + active.w("stw_missing")
 	}
 	switch s.State {
 	case "ok":
@@ -213,7 +212,7 @@ func srcText(label string, s *stwSrc, sub string) string {
 }
 
 func countsText(c *stwCounts) string {
-	br := "Branches fehlt"
+	br := "Branches " + active.w("stw_missing")
 	if c.Branches != nil {
 		br = fmt.Sprintf("Branches %s/%s", numText(c.Branches.Local), numText(c.Branches.Remote))
 	}
@@ -282,27 +281,27 @@ func noticeItems(d *stwDoc) []string {
 		n := safe(r.name(), nameMax)
 		switch {
 		case r.PullRequests != nil && r.PullRequests.Error != nil:
-			out = append(out, n+": pull requests not read ("+safe(*r.PullRequests.Error, textMax)+")")
+			out = append(out, n+": "+active.w("stw_prs_not_read")+" ("+safe(*r.PullRequests.Error, textMax)+")")
 		}
 		if r.Error == nil && r.Counts != nil && r.Counts.Issues != nil && r.Counts.Issues.State == "failed" {
-			out = append(out, n+": issues not read")
+			out = append(out, n+": "+active.w("stw_issues_not_read"))
 		}
 	}
 	return out
 }
 
-func more(n int) string { return fmt.Sprintf("- … und %d weitere (stw status)", n) }
+func more(n int) string { return fmt.Sprintf("- "+active.w("stw_more"), n) }
 
 // renderStw returns the lines between the markers (heading included).
 func renderStw(d *stwDoc, stand string) []string {
 	repos := *d.Repos
-	out := []string{stwHeading, "", fmt.Sprintf("Stand %s, Quelle: stw status --json (schema %d)", stand, stwSchema), "", "Zähler:"}
+	out := []string{active.w("stw_heading"), "", fmt.Sprintf("%s %s, %s: stw status --json (schema %d)", active.w("stw_stand"), stand, active.w("stw_source"), stwSchema), "", active.w("stw_counts")}
 	haveCounts := d.Totals != nil
 	for _, r := range repos {
 		haveCounts = haveCounts || r.Counts != nil
 	}
 	if !haveCounts {
-		out = append(out, "- keine Zähler im JSON")
+		out = append(out, "- "+active.w("stw_no_counts"))
 	} else {
 		for i, r := range repos {
 			if i == briefingRepo {
@@ -310,28 +309,28 @@ func renderStw(d *stwDoc, stand string) []string {
 				break
 			}
 			if r.Counts == nil {
-				out = append(out, "- "+safe(r.name(), nameMax)+": keine Zähler im JSON")
+				out = append(out, "- "+safe(r.name(), nameMax)+": "+active.w("stw_no_counts"))
 			} else {
 				out = append(out, "- "+safe(r.name(), nameMax)+": "+countsText(r.Counts))
 			}
 		}
 		if d.Totals == nil {
-			out = append(out, "- All: keine Zähler im JSON")
+			out = append(out, "- All: "+active.w("stw_no_counts"))
 		} else {
 			out = append(out, "- All: "+countsText(d.Totals))
 		}
 	}
 	items := actionItems(d)
-	itemLabel, noteFmt := "Repos mit Aufmerksamkeit", "Hinweise (abgeleitet, %d):"
+	itemLabel, noteFmt := active.w("stw_attention"), active.w("stw_notes_derived")
 	if d.fromActions() {
-		itemLabel = "Handlungspunkte"
+		itemLabel = active.w("stw_actions")
 	}
 	if d.Notices != nil {
-		noteFmt = "Hinweise (%d):"
+		noteFmt = active.w("stw_notes")
 	}
 	out = append(out, "", fmt.Sprintf("%s (%d):", itemLabel, len(items)))
 	if len(items) == 0 {
-		out = append(out, "- keine")
+		out = append(out, "- "+active.w("stw_none"))
 	}
 	for i, it := range items {
 		if i == briefingTopN {
@@ -343,7 +342,7 @@ func renderStw(d *stwDoc, stand string) []string {
 	notes := noticeItems(d)
 	out = append(out, "", fmt.Sprintf(noteFmt, len(notes)))
 	if len(notes) == 0 {
-		out = append(out, "- keine")
+		out = append(out, "- "+active.w("stw_none"))
 	}
 	for i, n := range notes {
 		if i == briefingTopN {
@@ -361,12 +360,12 @@ func renderStw(d *stwDoc, stand string) []string {
 	if d.Summary.Attention != nil {
 		att = *d.Summary.Attention
 	}
-	sum := fmt.Sprintf("%d Repos, nichts braucht Aufmerksamkeit", total)
+	sum := fmt.Sprintf(active.w("stw_sum_ok"), total)
 	if att > 0 {
-		sum = fmt.Sprintf("%d von %d Repos brauchen Aufmerksamkeit", att, total)
+		sum = fmt.Sprintf(active.w("stw_sum_att"), att, total)
 	}
 	if d.Github != nil && !*d.Github {
-		sum += "; GitHub nicht gelesen"
+		sum += active.w("stw_no_github")
 	}
 	return append(out, "", "Summary: "+sum)
 }
@@ -566,13 +565,14 @@ func replaceBlock(lines []string, bi, ei int, block []string, cr bool) string {
 	return strings.Join(out, "\n")
 }
 
-// markStale adds "veraltet seit <Zeitpunkt>: <Grund>" to the Stand line of an old block (once: an existing note stays).
+// markStale adds "<stale since> <Zeitpunkt>: <Grund>" to the Stand line of an old block (once: an existing note stays),
+// in the active language.
 func markStale(block []string, now, reason string) []string {
 	out := append([]string{}, block...)
 	for i, l := range out {
-		if strings.HasPrefix(l, "Stand ") {
-			if !strings.Contains(l, "; veraltet seit ") {
-				out[i] = strings.TrimSuffix(l, "\r") + "; veraltet seit " + now + ": " + safe(reason, textMax)
+		if strings.HasPrefix(l, active.w("stw_stand")+" ") {
+			if !strings.Contains(l, active.w("stw_stale")) {
+				out[i] = strings.TrimSuffix(l, "\r") + active.w("stw_stale") + now + ": " + safe(reason, textMax)
 				if strings.HasSuffix(l, "\r") {
 					out[i] += "\r"
 				}
@@ -704,6 +704,9 @@ func cmdBriefing(a args) int {
 			block = renderStw(doc, now)
 		case bi >= 0:
 			failLine = "stw status nicht verfügbar: " + safe(err.Error(), textMax)
+			if o := otherBlock(lines[bi+1 : ei]); o != "" {
+				panic(rejection(fmt.Sprintf("Fakten-Block ist in Sprache %s (`%s`), aktiv ist %s (erwartet `%s`); %s", o, catalogs[o].w("stw_heading"), active.code, active.w("stw_heading"), langHint())))
+			}
 			block = markStale(lines[bi+1:ei], now, err.Error())
 		default:
 			failLine = "stw status nicht verfügbar: " + safe(err.Error(), textMax)
@@ -742,4 +745,19 @@ func cmdBriefing(a args) int {
 		fmt.Println("\n" + wrote)
 	}
 	return 0
+}
+
+// otherBlock returns the code of another language whose block heading is the first non-empty line of the block.
+func otherBlock(block []string) string {
+	for _, l := range block {
+		if t := strings.TrimRight(l, "\r"); t != "" {
+			for _, code := range knownLangs() {
+				if code != active.code && catalogs[code].w("stw_heading") == t {
+					return code
+				}
+			}
+			return ""
+		}
+	}
+	return ""
 }

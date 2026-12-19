@@ -299,3 +299,63 @@ func TestLanguageChoiceThroughCommands(t *testing.T) {
 		t.Errorf("flag en beats env de: rc %d, want 1", rc)
 	}
 }
+
+// The block that briefing writes between the markers is in the active language, in a fresh run and in a stale note.
+func TestBriefingBlockInEachLanguage(t *testing.T) {
+	js, _ := filepath.Abs("testdata/stw/real-go.json")
+	broken, _ := filepath.Abs("testdata/stw/broken.json")
+	cases := []struct {
+		code                                         string
+		heading, stand, counts, actions, notes, none string
+		stale, otherWord                             string
+	}{
+		{"en", "## stw facts", "As of 2026-11-04 10:00, source: stw status --json", "Counts:", "Action items (", "Notes (", "- none", "; stale since 2026-11-04 10:00", "stw-Fakten"},
+		{"de", "## stw-Fakten", "Stand 2026-11-04 10:00, Quelle: stw status --json", "Zähler:", "Handlungspunkte (", "Hinweise (", "- keine", "; veraltet seit 2026-11-04 10:00", "stw facts"},
+	}
+	for _, c := range cases {
+		t.Run(c.code, func(t *testing.T) {
+			env := []string{"DAY_LANG=" + c.code}
+			dir := langWS(t, catalogs[c.code], [5]int{1, 0, 0, 0, 0}, "2026-11-04")
+			rc, out, se := runDayOut(t, t.TempDir(), env, "briefing", js, "--dir", dir, "--date", "2026-11-04", "--time", "10:00")
+			board := readFile(t, filepath.Join(dir, "DAYBOARD.md"))
+			if rc != 0 {
+				t.Fatalf("rc %d %q %q", rc, out, se)
+			}
+			for _, w := range []string{c.heading, c.stand, c.counts, c.actions, c.notes} {
+				if !strings.Contains(board, w) {
+					t.Errorf("board lacks %q:\n%s", w, board)
+				}
+			}
+			if strings.Contains(board, c.otherWord) {
+				t.Errorf("board holds the other language (%q)", c.otherWord)
+			}
+			// a second run replaces the block (it does not append one)
+			runDayOut(t, t.TempDir(), env, "briefing", js, "--dir", dir, "--date", "2026-11-04", "--time", "10:00")
+			if n := strings.Count(readFile(t, filepath.Join(dir, "DAYBOARD.md")), c.heading); n != 1 {
+				t.Errorf("heading count %d after the second run", n)
+			}
+			// stw data not readable: the old block stays and gets the note, in the language
+			rc, _, se = runDayOut(t, t.TempDir(), env, "briefing", broken, "--dir", dir, "--date", "2026-11-04", "--time", "10:00")
+			board = readFile(t, filepath.Join(dir, "DAYBOARD.md"))
+			if rc != 0 || strings.Count(board, c.stale) != 1 {
+				t.Errorf("stale note: rc %d %q, board:\n%s", rc, se, board)
+			}
+		})
+	}
+}
+
+// A kept block in the other language is refused (the note could not be placed), not edited.
+func TestBriefingStaleBlockInOtherLanguageIsRejected(t *testing.T) {
+	js, _ := filepath.Abs("testdata/stw/real-go.json")
+	broken, _ := filepath.Abs("testdata/stw/broken.json")
+	dir := langWS(t, catalogs["en"], [5]int{}, "2026-11-04")
+	runDayOut(t, t.TempDir(), []string{"DAY_LANG=en"}, "briefing", js, "--dir", dir, "--date", "2026-11-04", "--time", "10:00")
+	before := readFile(t, filepath.Join(dir, "DAYBOARD.md"))
+	// the head says de, the block stays English: a mixed file
+	mixed := strings.Replace(before, "(as of", "(Stand", 1)
+	os.WriteFile(filepath.Join(dir, "DAYBOARD.md"), []byte(mixed), 0o644)
+	rc, _, se := runDayOut(t, t.TempDir(), []string{"DAY_LANG=de"}, "briefing", broken, "--dir", dir, "--date", "2026-11-04", "--time", "10:00")
+	if rc != 1 || !strings.Contains(se, "stw facts") || !strings.Contains(se, ".day-lang") || readFile(t, filepath.Join(dir, "DAYBOARD.md")) != mixed {
+		t.Errorf("rc %d %q", rc, se)
+	}
+}
