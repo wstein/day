@@ -1,0 +1,17 @@
+{
+  "sec_now": "Now",
+  "sec_today": "Today",
+  "sec_waiting": "Waiting for owner",
+  "sec_parked": "Parked",
+  "sec_done": "Done today",
+  "head_word": "as of",
+  "board_rules": "Rules: one line per entry (What, Done when, Goal, Link).",
+  "board_limits": "Now max 1, Today max 3, Waiting for owner max 5 entries.",
+  "done_when": "; Done when",
+  "logbook_title": "# Logbook",
+  "logbook_note": "Note: append-only. One block `## YYYY-MM-DD` per day, change nothing that exists.",
+  "backlog_rules": "Rules: one line per entry (What, Done when, Goal, Link). Not Now/Today; what is due goes into the dayboard.",
+  "ledger_title": "# Debt ledger",
+  "decisions_title": "# Decision register",
+  "superseded_by": "superseded by"
+}
