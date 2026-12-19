@@ -389,6 +389,9 @@ func cmdRollover(a args) int {
 	nw := append(append(append([]string{}, lines[:s]...), span...), lines[e:]...)
 	nw[0] = active.headLine(a.date)
 	log := active.logbook()
+	if o := logbookLang(d); o != "" {
+		panic(rejection(logbookLangMsg(o)))
+	}
 	if exists(lp) {
 		log = read(lp)
 	}
@@ -601,6 +604,7 @@ func cmdCheck(a args) int {
 			f = append(f, blockLangMsg(o))
 		}
 	}
+	f = append(f, fileLangFindings(a.dir)...)
 	lf, open, old := checkLedger(a.dir, a.date)
 	f = append(f, lf...)
 	df, dst := checkDecisions(a.dir, a.chartroom, a.date)

@@ -165,3 +165,34 @@ type rejection string
 func wrongBoardLang(code string) string {
 	return fmt.Sprintf("DAYBOARD.md ist in Sprache %s, aktiv ist %s (erwartet `%s`); %s", code, active.code, active.headLine(active.dateFmt()), langHint())
 }
+
+// logbookLang returns the code of another language when the title of dir/LOGBOOK.md is that language's logbook title.
+func logbookLang(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "LOGBOOK.md"))
+	if err != nil {
+		return ""
+	}
+	first, _, _ := strings.Cut(strings.TrimPrefix(string(b), "\ufeff"), "\n")
+	return otherTitle(first, "logbook_title")
+}
+
+func logbookLangMsg(other string) string {
+	return fmt.Sprintf("LOGBOOK.md: Überschrift ist in Sprache %s, erwartet `%s` (%s)", other, active.w("logbook_title"), langHint())
+}
+
+// fileLangFindings reports LOGBOOK.md and BACKLOG.md of another language (title of the logbook, rules line of the backlog).
+func fileLangFindings(dir string) (f []string) {
+	if o := logbookLang(dir); o != "" {
+		f = append(f, logbookLangMsg(o))
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "BACKLOG.md")); err == nil {
+		for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
+			for _, code := range knownLangs() {
+				if code != active.code && l == catalogs[code].w("backlog_rules") {
+					return append(f, fmt.Sprintf("BACKLOG.md: Regelzeile ist in Sprache %s, erwartet `%s` (%s)", code, active.w("backlog_rules"), langHint()))
+				}
+			}
+		}
+	}
+	return f
+}
