@@ -118,6 +118,20 @@ touched. `stw status` does not know the dayboard; `day` reads the stw JSON with 
   block as it is: it is neither moved to the logbook nor deleted.
 - `$DAY_STW_TIMEOUT_SEC` shortens the stw limit (for tests).
 
+## Language
+
+All words that `day` reads from or writes into the files come from a language catalog (`lang/en.json`, `lang/de.json`, embedded in the binary): the section names, the head line, the headings of logbook, debt ledger and decision register, the logbook note, the backlog rules, "Done when" and "superseded by".
+
+- Languages: `en` (default) and `de`.
+- Choice, in this order: `--lang <code>`, the environment variable `DAY_LANG`, the file `.day-lang` in the dayboard folder (one line, the code; blanks and the line end are ignored), then `en`. An unknown code is an error that lists the known languages.
+- A file is in exactly one language, the active one. There is no detection, no mixing and no fallback to German: `check`, `rollover`, `briefing` and `decisions` refuse a file in the other language (exit 1) and name the expected word, the active language and `--lang`, `DAY_LANG` and `.day-lang`.
+- `init` creates English files. `init --lang de` creates German files and also writes `.day-lang` (containing `de`), so later commands know the language; for `en` no `.day-lang` is written.
+- `rollover`, `briefing` and `decisions add` (also `--supersedes`) write in the active language.
+- Messages of the tool itself are not part of the catalog yet and stay as they are.
+- Migration of an existing German dayboard until a `day migrate` exists: put `de` into `dayboard/.day-lang`, or translate the files by hand and remove the file.
+
+Example: `DAY_LANG=de day check` or `day check --lang de`.
+
 ## Git model
 
 The dayboard folder is part of the enclosing (workspace) repository, not a repository of its own:
