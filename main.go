@@ -596,6 +596,11 @@ func cmdCheck(a args) int {
 	}
 	b, en := findMarkers(lines)
 	f = append(f, markerFindings(b, en)...)
+	if wrong == "" && markerFindings(b, en) == nil {
+		if o := otherBlock(lines[b[0]+1 : en[0]]); o != "" {
+			f = append(f, blockLangMsg(o))
+		}
+	}
 	lf, open, old := checkLedger(a.dir, a.date)
 	f = append(f, lf...)
 	df, dst := checkDecisions(a.dir, a.chartroom, a.date)

@@ -705,7 +705,7 @@ func cmdBriefing(a args) int {
 		case bi >= 0:
 			failLine = "stw status nicht verfügbar: " + safe(err.Error(), textMax)
 			if o := otherBlock(lines[bi+1 : ei]); o != "" {
-				panic(rejection(fmt.Sprintf("Fakten-Block ist in Sprache %s (`%s`), aktiv ist %s (erwartet `%s`); %s", o, catalogs[o].w("stw_heading"), active.code, active.w("stw_heading"), langHint())))
+				panic(rejection(blockLangMsg(o)))
 			}
 			block = markStale(lines[bi+1:ei], now, err.Error())
 		default:
@@ -760,4 +760,8 @@ func otherBlock(block []string) string {
 		}
 	}
 	return ""
+}
+
+func blockLangMsg(other string) string {
+	return fmt.Sprintf("Fakten-Block ist in Sprache %s (`%s`), aktiv ist %s (erwartet `%s`); %s", other, catalogs[other].w("stw_heading"), active.code, active.w("stw_heading"), langHint())
 }
