@@ -76,7 +76,8 @@ func checkDecisionsText(text, workspace, chartroom, today string) (rows []decRow
 	if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") {
 		bad(1, "Titelzeile `# ...` fehlt")
 	} else if o := otherTitle(lines[0], "decisions_title"); o != "" {
-		bad(1, registerLangMsg(o))
+		// a register in the other language: one finding, the rows are not read against the wrong phrases
+		return nil, []string{fmt.Sprintf("%s: Zeile 1: %s", decisionsFile, registerLangMsg(o))}
 	}
 	inComment, seenComment, commentFrom := false, false, 0
 	byID := map[string]*decRow{}

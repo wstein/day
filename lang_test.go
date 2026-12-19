@@ -84,6 +84,8 @@ func TestResolveLangPrecedence(t *testing.T) {
 		{"flag beats env", "de", "en", "en", "de", "--lang"},
 		{"flag beats file", "en", "", "de", "en", "--lang"},
 		{"empty file is unset", "", "", "\n", "en", "default"},
+		{"file with CRLF", "", "", "de\r\n", "de", langFile},
+		{"file with BOM", "", "", "\ufeffde\n", "de", langFile},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -357,5 +359,21 @@ func TestBriefingStaleBlockInOtherLanguageIsRejected(t *testing.T) {
 	rc, _, se := runDayOut(t, t.TempDir(), []string{"DAY_LANG=de"}, "briefing", broken, "--dir", dir, "--date", "2026-11-04", "--time", "10:00")
 	if rc != 1 || !strings.Contains(se, "stw facts") || !strings.Contains(se, ".day-lang") || readFile(t, filepath.Join(dir, "DAYBOARD.md")) != mixed {
 		t.Errorf("rc %d %q", rc, se)
+	}
+}
+
+// N2 and N3: an empty --lang is an argument error; a register in the other language yields one finding only.
+func TestEmptyLangFlagAndWrongRegisterFindings(t *testing.T) {
+	dir := langWS(t, catalogs["en"], [5]int{}, "2026-11-04")
+	rc, _, se := runDayOut(t, t.TempDir(), []string{"DAY_LANG=en"}, "check", "--dir", dir, "--lang", "")
+	if rc != 2 || !strings.Contains(se, "--lang") {
+		t.Errorf("empty --lang: rc %d %q", rc, se)
+	}
+	// register with a superseded row: the German phrase would add a finding per row if the rows were read
+	reg := catalogs["en"].w("decisions_title") + "\n- D-20261103-01 | 2026-11-03 | owner | superseded | day | - | A; superseded by D-20261104-01. | chat 2026-11-03\n- D-20261104-01 | 2026-11-04 | owner | decided | day | D-20261103-01 | B. | chat 2026-11-04\n"
+	os.WriteFile(filepath.Join(dir, decisionsFile), []byte(reg), 0o644)
+	_, out, _ := runDayOut(t, t.TempDir(), []string{"DAY_LANG=de"}, "check", "--dir", dir, "--date", "2026-11-04", "--lang", "de")
+	if n := strings.Count(out, "DECISIONS.md:"); n != 1 {
+		t.Errorf("%d DECISIONS.md findings, want 1:\n%s", n, out)
 	}
 }

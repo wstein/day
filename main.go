@@ -559,7 +559,7 @@ func cmdCheck(a args) int {
 		if wrong = otherHead(lines[0]); wrong != "" {
 			f = append(f, "Kopfzeile: "+wrongBoardLang(wrong))
 		} else {
-			f = append(f, fmt.Sprintf("Kopfzeile: fehlt oder ist ungültig (erwartet `%s`; %s)", active.headLine("YYYY-MM-DD"), langHint()))
+			f = append(f, fmt.Sprintf("Kopfzeile: fehlt oder ist ungültig (erwartet `%s`; %s)", active.headLine(active.dateFmt()), langHint()))
 		}
 	} else if m[1] != a.date {
 		f = append(f, fmt.Sprintf("Kopfzeile: Datum %s ungleich heute %s", m[1], a.date))
@@ -763,6 +763,9 @@ func parse(argv []string) args {
 			}
 		case o == "--lang":
 			a.lang = need()
+			if strings.TrimSpace(a.lang) == "" {
+				argErr("argument --lang: Sprachcode erwartet (leerer Wert)")
+			}
 		case o == "--chartroom" && (a.cmd == "check" || a.cmd == "decisions"):
 			a.chartroom = need()
 		case o == "--status" && a.sub == "list":

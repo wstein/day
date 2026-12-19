@@ -119,7 +119,7 @@ func resolveLang(flag, dir string) (*catalog, string) {
 	}
 	if code == "" {
 		if b, err := os.ReadFile(filepath.Join(dir, langFile)); err == nil {
-			code, src = strings.TrimSpace(string(b)), langFile
+			code, src = strings.TrimSpace(strings.TrimPrefix(string(b), "\ufeff")), langFile
 		}
 	}
 	if code == "" {
@@ -163,5 +163,5 @@ func otherTitle(line, key string) string {
 type rejection string
 
 func wrongBoardLang(code string) string {
-	return fmt.Sprintf("DAYBOARD.md ist in Sprache %s, aktiv ist %s (erwartet `%s`); %s", code, active.code, active.headLine("YYYY-MM-DD"), langHint())
+	return fmt.Sprintf("DAYBOARD.md ist in Sprache %s, aktiv ist %s (erwartet `%s`); %s", code, active.code, active.headLine(active.dateFmt()), langHint())
 }
