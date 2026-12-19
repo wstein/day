@@ -75,6 +75,8 @@ func checkDecisionsText(text, workspace, chartroom, today string) (rows []decRow
 	}
 	if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") {
 		bad(1, "Titelzeile `# ...` fehlt")
+	} else if o := otherTitle(lines[0], "decisions_title"); o != "" {
+		bad(1, registerLangMsg(o))
 	}
 	inComment, seenComment, commentFrom := false, false, 0
 	byID := map[string]*decRow{}
@@ -197,8 +199,8 @@ func checkDecisionsText(text, workspace, chartroom, today string) (rows []decRow
 		switch {
 		case old.Status != "superseded":
 			bad(r.Line, fmt.Sprintf("ersetzte Zeile %s hat Status %s, nicht superseded", old.ID, old.Status))
-		case !strings.Contains(old.Text, "ersetzt durch "+r.ID):
-			bad(old.Line, fmt.Sprintf("Aussage von %s nennt den Nachfolger nicht (`ersetzt durch %s`)", old.ID, r.ID))
+		case !strings.Contains(old.Text, active.w("superseded_by")+" "+r.ID):
+			bad(old.Line, fmt.Sprintf("Aussage von %s nennt den Nachfolger nicht (`%s %s`)", old.ID, active.w("superseded_by"), r.ID))
 		}
 	}
 	for _, r := range rows {
@@ -282,7 +284,16 @@ func readRegister(dir string) string {
 	if !exists(p) {
 		panic(die(decisionsFile + " fehlt: " + p))
 	}
-	return read(p)
+	text := read(p)
+	first, _, _ := strings.Cut(text, "\n")
+	if o := otherTitle(first, "decisions_title"); o != "" {
+		panic(rejection(decisionsFile + ": " + registerLangMsg(o)))
+	}
+	return text
+}
+
+func registerLangMsg(other string) string {
+	return fmt.Sprintf("Titel ist in Sprache %s, erwartet `%s` (%s)", other, active.w("decisions_title"), langHint())
 }
 
 // decJSONRow is the stable JSON shape of one row (schema_version 1). Replaces is null for "-".
@@ -632,7 +643,7 @@ func decAdd(a args) int {
 		lines := strings.Split(text, "\n")
 		nr := *old
 		nr.Status = "superseded"
-		nr.Text = strings.TrimSuffix(nr.Text, ".") + "; ersetzt durch " + id + "."
+		nr.Text = strings.TrimSuffix(nr.Text, ".") + "; " + active.w("superseded_by") + " " + id + "."
 		lines[old.Line-1] = decRowText(nr)
 		text = strings.Join(lines, "\n")
 		changed = []string{decRowText(nr)}

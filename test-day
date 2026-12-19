@@ -9,7 +9,7 @@ T=$(mktemp -d "$BASE/daytest.XXXXXX") || exit 1
 T=$(cd "$T" && pwd -P)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/home"
-export HOME="$T/home" GIT_CONFIG_NOSYSTEM=1 DAY_GIT_NAME=Tester DAY_GIT_EMAIL=t@example.invalid
+export DAY_LANG=de HOME="$T/home" GIT_CONFIG_NOSYSTEM=1 DAY_GIT_NAME=Tester DAY_GIT_EMAIL=t@example.invalid
 unset DAY_DIR GIT_DIR GIT_WORK_TREE
 export GIT_CEILING_DIRECTORIES="$T"   # a TMPDIR inside a real repo must never be picked up
 PASS=0; FAILN=0
@@ -281,7 +281,7 @@ chk "check Datum: nur ein Fund" eq "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')"
 mkboard "$C" 2026-11-04 0 0 0; edit "$C" '1s/.*/Dayboard/'; checkrun "$C"
 chk "check Kopfzeile ungültig" has "$OUT" "Kopfzeile: fehlt"
 mkboard "$C" 2026-11-04 0 0 0; edit "$C" '/^## Geparkt/d'; checkrun "$C"
-chk "check Abschnitt fehlt" eq "$OUT" "Geparkt: Abschnitt fehlt"
+chk "check Abschnitt fehlt" eq "$OUT" "Geparkt: Abschnitt fehlt (erwartet \`Geparkt\`; Sprache de; per --lang, DAY_LANG oder .day-lang wählen)"
 mkboard "$C" 2026-11-04 2 0 0; checkrun "$C"
 chk "check Jetzt 2: Fund" eq "$OUT" "Jetzt: 2 Einträge (max 1)"
 mkboard "$C" 2026-11-04 0 4 0; checkrun "$C"

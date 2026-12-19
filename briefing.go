@@ -624,17 +624,18 @@ func writeAtomicTmp(path string, data []byte, pattern string) {
 func overview(lines []string, dir, today string) {
 	sm := sections(lines)
 	fmt.Println("Plan (DAYBOARD.md):")
-	for _, n := range []string{"Jetzt", "Heute", "Wartet auf Owner"} {
+	for i := 0; i < 3; i++ {
+		n := active.sec(i)
 		se, have := sm[n]
 		if !have {
-			fmt.Printf("%s: Abschnitt fehlt\n", n)
+			fmt.Printf("%s: Abschnitt fehlt (%s)\n", n, langHint())
 			continue
 		}
 		var items []string
 		for i := se[0]; i < se[1]; i++ {
 			if l := lines[i]; strings.HasPrefix(l, "- ") {
 				short := l[2:]
-				if k := strings.Index(short, "; Fertig wenn"); k >= 0 {
+				if k := strings.Index(short, active.w("done_when")); k >= 0 {
 					short = short[:k]
 				}
 				items = append(items, mask(short, 110, false))
@@ -675,7 +676,12 @@ func boardStructure(bp string) (raw string, lines []string, bi, ei int) {
 
 func cmdBriefing(a args) int {
 	bp := filepath.Join(a.dir, "DAYBOARD.md")
-	boardStructure(bp) // fail fast on a damaged board before stw runs
+	_, bl, _, _ := boardStructure(bp) // fail fast on a damaged board before stw runs
+	if !active.headRe().MatchString(strings.TrimRight(bl[0], "\r")) {
+		if o := otherHead(bl[0]); o != "" {
+			panic(rejection(wrongBoardLang(o)))
+		}
+	}
 	now := a.date + " " + a.time
 	doc, err := loadStw(a)
 	var se sigErr

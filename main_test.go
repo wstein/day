@@ -8,12 +8,21 @@ import (
 	"testing"
 )
 
+// The existing fixtures are German: the whole test binary runs with DAY_LANG=de (also the day processes it starts).
+func TestMain(m *testing.M) {
+	if os.Getenv("DAY_HELPER") == "" { // a helper process gets its language from its parent's environment
+		os.Setenv("DAY_LANG", "de")
+	}
+	active = catalogs["de"]
+	os.Exit(m.Run())
+}
+
 func TestSections(t *testing.T) {
 	lines := strings.Split(template("2026-11-04"), "\n")
 	s := sections(lines)
-	for _, n := range secs {
-		if s[n] == nil {
-			t.Fatalf("section %q missing", n)
+	for i := range secKeys {
+		if s[active.sec(i)] == nil {
+			t.Fatalf("section %q missing", active.sec(i))
 		}
 	}
 	// the last section ends at the facts marker, not at end of file
@@ -23,10 +32,10 @@ func TestSections(t *testing.T) {
 }
 
 func TestHeadRe(t *testing.T) {
-	if m := headRe.FindStringSubmatch("# Dayboard (Stand 2026-11-04)"); m == nil || m[1] != "2026-11-04" {
+	if m := active.headRe().FindStringSubmatch("# Dayboard (Stand 2026-11-04)"); m == nil || m[1] != "2026-11-04" {
 		t.Fatal("valid header not matched")
 	}
-	if headRe.MatchString("# Dayboard (Stand 2026-11-4)") {
+	if active.headRe().MatchString("# Dayboard (Stand 2026-11-4)") {
 		t.Fatal("invalid header matched")
 	}
 }
