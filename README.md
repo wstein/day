@@ -128,6 +128,8 @@ All words that `day` reads from or writes into the files come from a language ca
 - `init` creates English files. `init --lang de` creates German files and also writes `.day-lang` (containing `de`), so later commands know the language; for `en` no `.day-lang` is written.
 - `rollover`, `briefing` and `decisions add` (also `--supersedes`) write in the active language.
 - Messages of the tool itself are not part of the catalog yet and stay as they are.
+- Exit codes: `check` returns 1 for findings. A file whose content is refused (wrong language, invalid head line, missing section) makes `rollover`, `briefing` and `decisions` exit 1 and change nothing. Exit 2 is for usage errors, a missing or unreadable file and an unknown language. (Before this change `rollover` exited 2 for an invalid head line and a missing section.)
+- `check` also reports a `LOGBOOK.md`, `BACKLOG.md` and stw block of the other language; `rollover` refuses to append to a logbook of the other language.
 - Migration of an existing German dayboard until a `day migrate` exists: put `de` into `dayboard/.day-lang`, or translate the files by hand and remove the file.
 
 Example: `DAY_LANG=de day check` or `day check --lang de`.

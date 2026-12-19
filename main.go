@@ -357,7 +357,7 @@ func cmdRollover(a args) int {
 		if o := otherHead(lines[0]); o != "" {
 			panic(rejection(wrongBoardLang(o)))
 		}
-		panic(die("Kopfzeile fehlt oder ist ungültig: " + bp))
+		panic(rejection("Kopfzeile fehlt oder ist ungültig: " + bp + " (erwartet `" + active.headLine(active.dateFmt()) + "`; " + langHint() + ")"))
 	}
 	old := m[1]
 	if old == a.date {
