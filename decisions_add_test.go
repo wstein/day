@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -319,7 +320,7 @@ func TestAddLock(t *testing.T) {
 	_, dir := decWS(t, decBase)
 	lock := filepath.Join(dir, ".DECISIONS.md.lock")
 	// a fresh lock of someone else: add gives up after the wait time, exit 2, register and lock untouched
-	if err := os.WriteFile(lock, []byte("12345\n"), 0o644); err != nil {
+	if err := os.WriteFile(lock, []byte("2147483647\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	rc, _, errOut := runDayOut(t, t.TempDir(), []string{"DAY_LOCK_WAIT_MS=200"}, addArgs(dir, nil)...)
@@ -339,5 +340,70 @@ func TestAddLock(t *testing.T) {
 	}
 	if exists(lock) {
 		t.Error("the lock is not removed")
+	}
+}
+
+func TestAddDryRunIgnoresLock(t *testing.T) {
+	_, dir := decWS(t, decBase)
+	lock := filepath.Join(dir, decLockFile)
+	if err := os.WriteFile(lock, []byte("12345\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rc, out, errOut := runDayOut(t, t.TempDir(), []string{"DAY_LOCK_WAIT_MS=0"}, addArgs(dir, map[string]string{"--dry-run": ""})...)
+	if rc != 0 || !strings.Contains(out, "dry-run:") {
+		t.Fatalf("dry-run with lock: rc=%d out=%q stderr=%q", rc, out, errOut)
+	}
+	if readFile(t, lock) != "12345\n" || readFile(t, filepath.Join(dir, decisionsFile)) != decBase {
+		t.Fatal("lock or register modified")
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0755) })
+	rc, out, errOut = runDayOut(t, t.TempDir(), nil, addArgs(dir, map[string]string{"--dry-run": ""})...)
+	if rc != 0 || exists(lock) {
+		t.Fatalf("read-only dry-run: rc=%d out=%q stderr=%q", rc, out, errOut)
+	}
+}
+
+func TestAddStaleLiveLock(t *testing.T) {
+	_, dir := decWS(t, decBase)
+	lock := filepath.Join(dir, decLockFile)
+	contents := strconv.Itoa(os.Getpid()) + "\n"
+	if err := os.WriteFile(lock, []byte(contents), 0644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(lock, old, old); err != nil {
+		t.Fatal(err)
+	}
+	rc, _, errOut := runDayOut(t, t.TempDir(), []string{"DAY_LOCK_WAIT_MS=0"}, addArgs(dir, nil)...)
+	if rc != 2 || !strings.Contains(errOut, "gesperrt") {
+		t.Fatalf("live stale lock: rc=%d stderr=%q", rc, errOut)
+	}
+	if readFile(t, lock) != contents || readFile(t, filepath.Join(dir, decisionsFile)) != decBase {
+		t.Fatal("live lock or register modified")
+	}
+}
+
+func TestAddYoungDeadLock(t *testing.T) {
+	_, dir := decWS(t, decBase)
+	lock := filepath.Join(dir, decLockFile)
+	if err := os.WriteFile(lock, []byte("2147483647\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-10 * time.Second)
+	if err := os.Chtimes(lock, old, old); err != nil {
+		t.Fatal(err)
+	}
+	rc, _, stderr := runDayOut(t, t.TempDir(), []string{"DAY_LOCK_WAIT_MS=0"}, addArgs(dir, nil)...)
+	if rc != 2 || !strings.Contains(stderr, "gesperrt") {
+		t.Fatalf("young lock: rc=%d stderr=%q", rc, stderr)
+	}
+	if !exists(lock) || readFile(t, filepath.Join(dir, decisionsFile)) != decBase {
+		t.Fatal("young lock or register modified")
 	}
 }

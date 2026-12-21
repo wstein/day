@@ -537,10 +537,10 @@ const (
 )
 
 // lockRegister takes the lock file next to the register (O_EXCL) and returns the function that releases it. A lock
-// older than decLockStale counts as left behind by a dead writer and is taken over. It waits DAY_LOCK_WAIT_MS
+// older than decLockStale is taken over only if its PID is dead or unreadable. It waits DAY_LOCK_WAIT_MS
 // (default 10000) milliseconds, then stops with exit 2. Known narrow window: two writers that find the same stale lock
 // at the same moment can both take it over.
-func lockRegister(dir string) func() {
+func lockRegister(ctx context.Context, dir string) func() {
 	wait := 10 * time.Second
 	if v, err := strconv.Atoi(os.Getenv("DAY_LOCK_WAIT_MS")); err == nil && v >= 0 {
 		wait = time.Duration(v) * time.Millisecond
@@ -548,23 +548,43 @@ func lockRegister(dir string) func() {
 	p := filepath.Join(dir, decLockFile)
 	deadline := time.Now().Add(wait)
 	for {
+		checkInterrupt(ctx)
 		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err == nil {
-			fmt.Fprintf(f, "%d\n", os.Getpid())
-			f.Close()
+			_, err := fmt.Fprintf(f, "%d\n", os.Getpid())
+			closeErr := f.Close()
+			if err == nil {
+				err = closeErr
+			}
+			if err != nil {
+				os.Remove(p)
+				panic(die("nicht schreibbar: " + err.Error()))
+			}
 			return func() { os.Remove(p) }
 		}
 		if !os.IsExist(err) {
 			panic(die("nicht schreibbar: " + err.Error()))
 		}
 		if st, serr := os.Stat(p); serr == nil && time.Since(st.ModTime()) > decLockStale {
-			os.Remove(p)
-			continue
+			data, err := os.ReadFile(p)
+			pid, parseErr := strconv.Atoi(strings.TrimSpace(string(data)))
+			if err != nil || parseErr != nil || pid <= 0 || pid > 2147483647 || !processAlive(pid) {
+				// Ensure the path still identifies the stale lock we examined.
+				if current, err := os.Stat(p); err == nil && os.SameFile(st, current) {
+					if os.Remove(p) == nil {
+						continue
+					}
+				}
+			}
 		}
 		if time.Now().After(deadline) {
-			panic(die(decisionsFile + " ist gesperrt: " + p + " (ein anderer day decisions add läuft; nach 30 s gilt die Sperre als verwaist)"))
+			panic(die(decisionsFile + " ist gesperrt: " + p + " (ein anderer day decisions add läuft; nach 30 s wird eine verwaiste Sperre übernommen)"))
 		}
-		time.Sleep(20 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			checkInterrupt(ctx)
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
 
@@ -607,8 +627,13 @@ func decAdd(a args) int {
 	decInput("scope", a.scope, false)
 	decInput("source", a.source, false)
 	decInput("text", a.text, true)
-	unlock := lockRegister(a.dir)
-	defer unlock()
+	ctx, stop := interruptContext()
+	defer stop()
+	if !a.dry {
+		unlock := lockRegister(ctx, a.dir)
+		defer unlock()
+	}
+	checkInterrupt(ctx)
 	path := filepath.Join(a.dir, decisionsFile)
 	text := readRegister(a.dir)
 	rows, _ := checkDecisionsText(text, filepath.Dir(a.dir), a.chartroom, a.date)
@@ -661,6 +686,7 @@ func decAdd(a args) int {
 		}
 		return 1
 	}
+	checkInterrupt(ctx)
 	pre := ""
 	if a.dry {
 		pre = "dry-run: "
@@ -672,7 +698,7 @@ func decAdd(a args) int {
 		fmt.Println("dry-run: " + row)
 		return 0
 	}
-	writeAtomicTmp(context.Background(), path, []byte(text), ".DECISIONS.md.*.tmp")
+	writeAtomicTmp(ctx, path, []byte(text), ".DECISIONS.md.*.tmp")
 	fmt.Println("angelegt: " + row)
 	return 0
 }

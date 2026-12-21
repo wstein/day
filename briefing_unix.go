@@ -23,3 +23,9 @@ func syncDirectory(path string) error {
 	defer d.Close()
 	return d.Sync()
 }
+
+// An inaccessible process (EPERM) is still alive.
+func processAlive(pid int) bool {
+	err := syscall.Kill(pid, 0)
+	return err == nil || err == syscall.EPERM
+}

@@ -74,8 +74,8 @@ marker line) when there is none; the statement is the first text line, cut at 16
 
 `add` appends ONE row: the ID is the next free one of the date (default today), decided only with `--by owner`. The whole new file is
 checked before anything is written; with a finding the file stays byte-identical (exit 1). The write is atomic (temp file in the same
-directory, fsync, rename) under the lock file `.DECISIONS.md.lock` (a lock older than 30 s counts as left behind; waiting stops after 10 s,
-`DAY_LOCK_WAIT_MS` changes that, exit 2). `--supersedes ID` marks the old row `superseded` with `; ersetzt durch <new ID>.` and puts
+directory, fsync, rename) under the lock file `.DECISIONS.md.lock` (a lock older than 30 s is taken over if its PID is dead or unreadable; waiting stops after 10 s,
+`DAY_LOCK_WAIT_MS` changes that, exit 2). `--dry-run` reads without taking the lock. `--supersedes ID` marks the old row `superseded` with `; ersetzt durch <new ID>.` and puts
 the old ID into `replaces` of the new row, in the same write; a proposal cannot replace a row. Values with newline, tab, control, format or
 separator characters are refused (exit 2); ` | ` is allowed only in `--text`. No row is ever deleted and no row other than the replaced one is changed.
 
