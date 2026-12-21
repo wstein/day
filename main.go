@@ -858,6 +858,11 @@ func run(argv []string) (rc int) {
 	}
 	defer func() {
 		if r := recover(); r != nil {
+			if se, ok := r.(sigErr); ok {
+				fmt.Fprintf(os.Stderr, "day: %s, nichts geschrieben\n", se.Error())
+				rc = se.code()
+				return
+			}
 			if rj, ok := r.(rejection); ok {
 				fmt.Fprintf(os.Stderr, "day: %s\n", string(rj))
 				rc = 1

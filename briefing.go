@@ -18,7 +18,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode"
@@ -428,7 +427,7 @@ func oneLine(s string, max int) string {
 
 // runStw runs `stw status --json [--offline]` from PATH (no shell). stw exits 1 and still prints its JSON when a
 // repository cannot be read locally; exit1 reports that case so the caller may still use a valid document.
-func runStw(offline bool, workdir string) (out []byte, exit1 bool, err error) {
+func runStw(parent context.Context, offline bool, workdir string) (out []byte, exit1 bool, err error) {
 	path, lerr := exec.LookPath("stw")
 	if lerr != nil {
 		return nil, false, errors.New("stw nicht im PATH gefunden")
@@ -437,7 +436,7 @@ func runStw(offline bool, workdir string) (out []byte, exit1 bool, err error) {
 	if s, e := strconv.Atoi(os.Getenv("DAY_STW_TIMEOUT_SEC")); e == nil && s > 0 {
 		limit = time.Duration(s) * time.Second
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	argv := []string{"status", "--json"}
 	if offline {
@@ -450,24 +449,9 @@ func runStw(offline bool, workdir string) (out []byte, exit1 bool, err error) {
 	so, se := &limitBuf{max: stwMaxBytes}, &limitBuf{max: 64 << 10, quiet: true}
 	c.Stdout, c.Stderr = so, se
 	c.WaitDelay = 2 * time.Second
-	// A signal to day (Ctrl-C, SIGTERM, SIGHUP) must end stw as well: stw is in its own group and would run on orphaned.
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer signal.Stop(sigs)
-	var got atomic.Value
-	done := make(chan struct{})
-	defer close(done)
-	go func() {
-		select {
-		case sg := <-sigs:
-			got.Store(sg)
-			cancel()
-		case <-done:
-		}
-	}()
 	rerr := c.Run()
-	if sg, ok := got.Load().(os.Signal); ok {
-		return nil, false, sigErr{sg}
+	if err := context.Cause(parent); err != nil {
+		return nil, false, err
 	}
 	switch {
 	case ctx.Err() != nil:
@@ -486,6 +470,30 @@ func runStw(offline bool, workdir string) (out []byte, exit1 bool, err error) {
 		return so.buf.Bytes(), ee.ExitCode() == 1, errors.New(msg)
 	}
 	return nil, false, errors.New("stw nicht ausführbar: " + oneLine(rerr.Error(), textMax))
+}
+
+// interruptContext handles signals for the whole command, including the atomic write.
+func interruptContext() (context.Context, func()) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		select {
+		case sg := <-sigs:
+			cancel(sigErr{sg})
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, func() {
+		signal.Stop(sigs)
+		cancel(nil)
+	}
+}
+
+func checkInterrupt(ctx context.Context) {
+	if err := context.Cause(ctx); err != nil {
+		panic(err)
+	}
 }
 
 // sigErr: day itself was interrupted; exit code 128+signal, nothing is written.
@@ -510,7 +518,7 @@ func readLimited(r io.Reader) ([]byte, error) {
 
 // loadStw reads the JSON from the file, from stdin ("-") or from a stw run. A file that cannot be read is a usage
 // error (panic die); everything else comes back as an error: stw is not available.
-func loadStw(a args) (*stwDoc, error) {
+func loadStw(ctx context.Context, a args) (*stwDoc, error) {
 	var data []byte
 	switch a.file {
 	case "-":
@@ -520,7 +528,7 @@ func loadStw(a args) (*stwDoc, error) {
 		}
 		data = b
 	case "":
-		out, exit1, err := runStw(a.offline, filepath.Dir(a.dir))
+		out, exit1, err := runStw(ctx, a.offline, filepath.Dir(a.dir))
 		if err != nil {
 			if exit1 {
 				if d, perr := parseStw(out); perr == nil {
@@ -598,10 +606,13 @@ func markStale(block []string, now, reason string) []string {
 }
 
 // writeAtomic writes data next to path (temp file in the same directory, then rename); a symlink is followed.
-func writeAtomic(path string, data []byte) { writeAtomicTmp(path, data, ".DAYBOARD.md.*.tmp") }
+func writeAtomic(ctx context.Context, path string, data []byte) {
+	writeAtomicTmp(ctx, path, data, ".DAYBOARD.md.*.tmp")
+}
 
 // writeAtomicTmp is writeAtomic with the temp file name pattern (as for os.CreateTemp) chosen by the caller.
-func writeAtomicTmp(path string, data []byte, pattern string) {
+func writeAtomicTmp(ctx context.Context, path string, data []byte, pattern string) {
+	checkInterrupt(ctx)
 	real := realpath(path)
 	mode := os.FileMode(0o644)
 	if st, err := os.Stat(real); err == nil {
@@ -611,9 +622,9 @@ func writeAtomicTmp(path string, data []byte, pattern string) {
 	if err != nil {
 		panic(die("nicht schreibbar: " + err.Error()))
 	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
 	fail := func(err error) {
-		tmp.Close()
-		os.Remove(tmp.Name())
 		panic(die("nicht schreibbar: " + err.Error()))
 	}
 	if _, err := tmp.Write(data); err != nil {
@@ -628,8 +639,8 @@ func writeAtomicTmp(path string, data []byte, pattern string) {
 	if err := tmp.Close(); err != nil {
 		fail(err)
 	}
+	checkInterrupt(ctx)
 	if err := os.Rename(tmp.Name(), real); err != nil {
-		os.Remove(tmp.Name())
 		panic(die("nicht schreibbar: " + err.Error()))
 	}
 }
@@ -689,6 +700,8 @@ func boardStructure(bp string) (raw string, lines []string, bi, ei int) {
 }
 
 func cmdBriefing(a args) int {
+	ctx, stop := interruptContext()
+	defer stop()
 	bp := filepath.Join(a.dir, "DAYBOARD.md")
 	_, bl, _, _ := boardStructure(bp) // fail fast on a damaged board before stw runs
 	if !active.headRe().MatchString(strings.TrimRight(bl[0], "\r")) {
@@ -697,12 +710,8 @@ func cmdBriefing(a args) int {
 		}
 	}
 	now := a.date + " " + a.time
-	doc, err := loadStw(a)
-	var se sigErr
-	if errors.As(err, &se) {
-		fmt.Fprintf(os.Stderr, "day: %s, nichts geschrieben\n", se.Error())
-		return se.code()
-	}
+	doc, err := loadStw(ctx, a)
+	checkInterrupt(ctx)
 	// stw may take a while and the coordinator edits the plan meanwhile: read the board again after the run, and again
 	// right before the rename if the file changed in between.
 	var lines []string
@@ -742,9 +751,12 @@ func cmdBriefing(a args) int {
 			}
 			continue
 		}
-		writeAtomic(bp, []byte(text))
+		writeAtomic(ctx, bp, []byte(text))
 		wrote = "DAYBOARD.md aktualisiert"
 		break
+	}
+	if wrote == "" {
+		checkInterrupt(ctx)
 	}
 	overview(lines, a.dir, a.date)
 	fmt.Println()

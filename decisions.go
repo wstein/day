@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -671,7 +672,7 @@ func decAdd(a args) int {
 		fmt.Println("dry-run: " + row)
 		return 0
 	}
-	writeAtomicTmp(path, []byte(text), ".DECISIONS.md.*.tmp")
+	writeAtomicTmp(context.Background(), path, []byte(text), ".DECISIONS.md.*.tmp")
 	fmt.Println("angelegt: " + row)
 	return 0
 }
