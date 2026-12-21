@@ -643,6 +643,9 @@ func writeAtomicTmp(ctx context.Context, path string, data []byte, pattern strin
 	if err := os.Rename(tmp.Name(), real); err != nil {
 		panic(die("nicht schreibbar: " + err.Error()))
 	}
+	if err := syncDirectory(filepath.Dir(real)); err != nil {
+		panic(die("Verzeichnis-Sync nach Rename: " + err.Error()))
+	}
 }
 
 // overview prints Jetzt/Heute/Wartet auf Owner in short form (the text up to "; Fertig wenn") and the ledger count.
