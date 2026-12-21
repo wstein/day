@@ -267,3 +267,24 @@ func TestParseStwRejectsOtherSchemas(t *testing.T) {
 		}
 	}
 }
+
+func TestLedgerShortComments(t *testing.T) {
+	for _, text := range []string{"<!-->", "<!--->"} {
+		t.Run(text, func(t *testing.T) {
+			d := t.TempDir()
+			if err := os.WriteFile(filepath.Join(d, ledgerFile), []byte(text+"\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if findings, _, _ := checkLedger(d, "2026-12-21"); len(findings) != 0 {
+				t.Fatal(findings)
+			}
+		})
+	}
+	d := t.TempDir()
+	if err := os.WriteFile(filepath.Join(d, ledgerFile), []byte("<!-- x\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if findings, _, _ := checkLedger(d, "2026-12-21"); len(findings) != 1 || !strings.Contains(findings[0], "nicht geschlossen") {
+		t.Fatal(findings)
+	}
+}

@@ -461,7 +461,7 @@ func checkLedger(dir, today string) (findings []string, open int, old []string) 
 		t := strings.TrimSpace(l)
 		if commentFrom == 0 && strings.HasPrefix(t, "<!--") {
 			commentFrom = i + 1
-			t = t[len("<!--"):]
+			t = t[len("<!"):]
 		} else if commentFrom == 0 {
 			if t == "" || strings.HasPrefix(t, "#") {
 				if o := otherTitle(t, "ledger_title"); o != "" && !wrongTitle {
