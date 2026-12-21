@@ -56,7 +56,7 @@ name. `replaces` is an earlier ID or `-`. The statement may contain ` | `; the s
 absolute) or `[[Title]]` of a note `<chartroom>/<Title>.md`. A replaced row stays, has the status `superseded` and says
 `ersetzt durch <ID>` in its statement; every `superseded` row has a successor.
 
-`day check` validates the file when it exists (nothing otherwise): format, comment block, no CR, no trailing space or tab, no control
+`day check` validates the file when it exists (nothing otherwise): format, comment block, valid UTF-8 without BOM, no CR, no trailing space or tab, no control
 characters, ID format, uniqueness, order and gaps, date, status, decider, scope, statement, `replaces`, supersession and source.
 Each violation is a finding with its line number (exit 1). Display only (no gate): `Entscheidungsregister: N Zeilen, P proposed, Q älter
 als 7 Tage` and the proposed rows older than 7 days. `--chartroom DIR` sets the notes folder (default `<workspace>/chartroom/notes`).

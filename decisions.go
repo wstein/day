@@ -66,8 +66,12 @@ type decFinding struct {
 func checkDecisionsText(text, workspace, chartroom, today string) (rows []decRow, findings []string) {
 	var fs []decFinding
 	bad := func(n int, why string) { fs = append(fs, decFinding{n, why}) }
-	if strings.Contains(text, "\r") {
-		bad(0, "CR gefunden")
+	if strings.HasPrefix(text, "\ufeff") {
+		bad(1, "UTF-8 BOM gefunden")
+		text = strings.TrimPrefix(text, "\ufeff")
+	}
+	if i := strings.IndexByte(text, '\r'); i >= 0 {
+		bad(strings.Count(text[:i], "\n")+1, "CR gefunden")
 		text = strings.ReplaceAll(text, "\r", "")
 	}
 	lines := strings.Split(text, "\n")
@@ -86,16 +90,19 @@ func checkDecisionsText(text, workspace, chartroom, today string) (rows []decRow
 	dayCount := map[string]int{}
 	for i, line := range lines {
 		n := i + 1
-		if inComment {
-			if strings.Contains(line, "-->") {
-				inComment = false
-			}
-			continue
+		if !utf8.ValidString(line) {
+			bad(n, "ungültiges UTF-8")
 		}
-		if strings.HasPrefix(line, "<!--") {
-			seenComment = true
-			if !strings.Contains(line, "-->") {
-				inComment, commentFrom = true, n
+		if !inComment && strings.HasPrefix(line, "<!--") {
+			seenComment, inComment, commentFrom = true, true, n
+			line = line[len("<!"):]
+		}
+		if inComment {
+			if k := strings.Index(line, "-->"); k >= 0 {
+				inComment = false
+				if strings.TrimSpace(line[k+3:]) != "" {
+					bad(n, "Text hinter -->")
+				}
 			}
 			continue
 		}
@@ -240,7 +247,7 @@ func decSourceFinding(r decRow, workspace, chartroom string) string {
 		}
 		return ""
 	}
-	if strings.Contains(src, "/") && !strings.HasPrefix(src, "/") && !strings.Contains(src, "\\") && !strings.Contains(src, "\x00") {
+	if src != "" && !filepath.IsAbs(src) && filepath.VolumeName(src) == "" && !strings.HasPrefix(src, "/") && !strings.Contains(src, "\\") && !strings.Contains(src, "\x00") {
 		for _, seg := range strings.Split(src, "/") {
 			if seg == ".." {
 				return "ungültige Quelle `" + src + "`"

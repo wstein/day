@@ -134,15 +134,19 @@ func TestDecisionsCheckCounterproofs(t *testing.T) {
 		{"Notiz ../x", rep("[[Goals]]", "[[../x]]"), "Quelle: Chartroom-Notiz `../x` nicht gefunden", 5, 0},
 		{"Pfad mit ..", rep("dayboard/LOGBOOK.md", "dayboard/../dayboard/LOGBOOK.md"), "Quelle: ungültige Quelle `dayboard/../dayboard/LOGBOOK.md`", 7, 0},
 		{"absoluter Pfad", rep("dayboard/LOGBOOK.md", "/etc/passwd"), "Quelle: ungültige Quelle `/etc/passwd`", 7, 0},
-		{"Quelle sonst", rep("[[Goals]]", "irgendwo"), "Quelle: ungültige Quelle `irgendwo`", 5, 0},
+		{"Quelle sonst", rep("[[Goals]]", "irgendwo"), "Quelle: Pfad `irgendwo` nicht gefunden", 5, 0},
 		{"superseded ohne Nachfolger im Text", rep("Zweite; ersetzt durch D-20261104-01.", "Zweite."), "Aussage von D-20261103-02 nennt den Nachfolger nicht (`ersetzt durch D-20261104-01`)", 6, 0},
 		{"superseded ohne ersetzende Zeile", rep("| D-20261103-02 | Dritte", "| - | Dritte"), "superseded-Zeile D-20261103-02 hat keinen Nachfolger", 6, 0},
 		{"ersetzte Zeile nicht superseded", rep("owner | superseded | workspace | - | Zweite", "owner | decided | workspace | - | Zweite"), "ersetzte Zeile D-20261103-02 hat Status decided, nicht superseded", 7, 0},
 		{"Kommentar fehlt", rep("<!--\nFormat: - <ID> | <Datum> | ...\n-->\n", ""), "Kommentarblock fehlt", 0, 0},
 		{"Kommentar offen", rep("-->\n", "\n"), "Kommentarblock ab Zeile 2 nicht geschlossen", 0, 0},
+		{"UTF-8", rep("Erste.", "Er\xffste."), "ungültiges UTF-8", 5, 0},
+		{"Text nach Kommentar", rep("-->\n", "--> nach\n"), "Text hinter -->", 4, 0},
+		{"Text nach kurzem Kommentar", rep("<!--\nFormat: - <ID> | <Datum> | ...\n-->\n", "<!--> nach\n"), "Text hinter -->", 2, 0},
+		{"BOM", func(s string) string { return "\ufeff" + s }, "UTF-8 BOM", 1, 0},
 		{"Titel fehlt", rep("# Entscheidungsregister\n", "Entscheidungsregister\n"), "Titelzeile `# ...` fehlt", 1, 0},
 		{"Fließtext", func(s string) string { return s + "nur Text\n" }, "Zeile beginnt nicht mit `- `", 9, 0},
-		{"CR", func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }, "CR gefunden", 0, 0},
+		{"CR", func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }, "CR gefunden", 1, 0},
 		{"Leerzeichen am Ende", rep(chat, "| chat 2026-11-03 \n"), "Leerzeichen am Zeilenende oder Tab", 6, 0},
 		{"Tab in der Aussage", rep("Erste.", "Er\tste."), "Leerzeichen am Zeilenende oder Tab", 5, 0},
 		{"Steuerzeichen", rep("Erste.", "Er\x1bste."), "Steuer- oder Formatzeichen", 5, 0},
@@ -244,5 +248,16 @@ func TestHelpListsDecisions(t *testing.T) {
 	rc, out, _ := runDayOut(t, t.TempDir(), nil, "--help")
 	if rc != 0 || !strings.Contains(out, "decisions") || !strings.Contains(out, "{init,rollover,check,briefing,decisions}") {
 		t.Fatalf("help: rc %d, out %q", rc, out)
+	}
+}
+
+func TestDecisionSourceAtWorkspaceRoot(t *testing.T) {
+	ws, dir := decWS(t, strings.Replace(decBase, "[[Goals]]", "AGENTS.md", 1))
+	if err := os.WriteFile(filepath.Join(ws, "AGENTS.md"), []byte("rules\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	findings, _ := checkDecisions(dir, filepath.Join(ws, "chartroom", "notes"), "2026-11-18")
+	if len(findings) != 0 {
+		t.Fatal(findings)
 	}
 }
