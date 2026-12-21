@@ -70,7 +70,7 @@ als 7 Tage` and the proposed rows older than 7 days. `--chartroom DIR` sets the 
 order (`line`, `id`, `date`, `by`, `status`, `scope`, `replaces` (null for none), `text`, `source`). `from-chartroom` prints rows as
 proposals (`proposed`, `coordinator`, scope `workspace`) for chartroom notes tagged `type/decision` and `status/decided` whose title
 is no `[[Title]]` source of the register: the date comes from `Decision of YYYY-MM-DD` or `Update YYYY-MM-DD` in the note, `?` (and a
-marker line) when there is none; the statement is the first text line, cut at 160 characters. It never writes.
+marker line) when there is none; the statement is the first text line, cut at 160 characters. It warns on stderr about skipped notes with unsupported frontmatter or titles, unreadable files and non-regular files (including symlinks). It never writes.
 
 `add` appends ONE row: the ID is the next free one of the date (default today), decided only with `--by owner`. The whole new file is
 checked before anything is written; with a finding the file stays byte-identical (exit 1). The write is atomic (temp file in the same

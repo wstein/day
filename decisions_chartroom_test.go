@@ -124,3 +124,55 @@ func TestFromChartroomLinesPassTheCheck(t *testing.T) {
 		t.Fatalf("findings: %v", f)
 	}
 }
+
+func TestFromChartroomSkippedNotes(t *testing.T) {
+	ws, dir := decWS(t, decBase)
+	const tags = `["type/decision", "status/decided"]`
+	chartroomFixture(t, ws, map[string]string{
+		"BOM":         "\ufeff" + fm(tags) + "Decision of 2026-11-18: BOM.\n",
+		"Upper":       fm(`["Type/Decision", "status/decided"]`) + "Decision of 2026-11-18: uppercase.\n",
+		"Scalar":      fm(`type/decision`) + "Decision of 2026-11-18: scalar.\n",
+		"Bad | Title": fm(tags) + "Decision of 2026-11-18: bad title.\n",
+		"Normal":      fm(tags) + "Update 2026-11-17: update first.\nDecision of 2026-11-18: decision later.\n",
+		"InvalidDate": fm(tags) + "Decision of 2026-02-30: invalid.\n",
+	})
+	notes := filepath.Join(ws, "chartroom", "notes")
+	if err := os.Symlink(filepath.Join(notes, "Normal.md"), filepath.Join(notes, "Link.md")); err != nil {
+		t.Fatal(err)
+	}
+	before := make(map[string]string)
+	ents, err := os.ReadDir(notes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range ents {
+		before[e.Name()] = readFile(t, filepath.Join(notes, e.Name()))
+	}
+	rc, out, errOut := runDayOut(t, t.TempDir(), nil, "decisions", "from-chartroom", "--dir", dir)
+	if rc != 0 {
+		t.Fatalf("rc=%d stderr=%q", rc, errOut)
+	}
+	for _, name := range []string{"BOM", "Upper", "Scalar", "Bad | Title", "Link"} {
+		if !strings.Contains(errOut, name+".md") {
+			t.Errorf("no warning for %s: %q", name, errOut)
+		}
+		if strings.Contains(out, "[["+name+"]]") {
+			t.Errorf("invalid candidate: %s", name)
+		}
+	}
+	if !strings.Contains(out, "- D-20261118-01 | 2026-11-18") || !strings.Contains(out, "- D-????????-?? | ?") {
+		t.Fatalf("date priority or invalid date: %q", out)
+	}
+	ents, err = os.ReadDir(notes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ents) != len(before) {
+		t.Fatal("chartroom entries changed")
+	}
+	for _, e := range ents {
+		if before[e.Name()] != readFile(t, filepath.Join(notes, e.Name())) {
+			t.Errorf("chartroom note changed: %s", e.Name())
+		}
+	}
+}

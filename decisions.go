@@ -384,11 +384,14 @@ var decNoteDateRes = []*regexp.Regexp{
 }
 
 // noteFrontmatter splits a chartroom note into its tags (inline list or YAML list) and the text after the frontmatter.
-// ok is false for a note without frontmatter.
-func noteFrontmatter(text string) (tags []string, body string, ok bool) {
+// problem is a reason for skipping a note with unsupported or missing frontmatter.
+func noteFrontmatter(text string) (tags []string, body, problem string) {
+	if strings.HasPrefix(text, "\ufeff") {
+		return nil, "", "UTF-8 BOM"
+	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r", ""), "\n")
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return nil, "", false
+		return nil, "", "Frontmatter fehlt oder ist nicht geschlossen"
 	}
 	end := -1
 	for i := 1; i < len(lines); i++ {
@@ -398,7 +401,7 @@ func noteFrontmatter(text string) (tags []string, body string, ok bool) {
 		}
 	}
 	if end < 0 {
-		return nil, "", false
+		return nil, "", "Frontmatter fehlt oder ist nicht geschlossen"
 	}
 	clean := func(s string) string { return strings.Trim(strings.TrimSpace(s), `"'`) }
 	for i := 1; i < end; i++ {
@@ -413,6 +416,9 @@ func noteFrontmatter(text string) (tags []string, body string, ok bool) {
 			}
 			break
 		}
+		if rest != "" {
+			return nil, "", "tags ist keine Liste"
+		}
 		for j := i + 1; j < end; j++ {
 			item, isItem := strings.CutPrefix(strings.TrimSpace(lines[j]), "- ")
 			if !isItem {
@@ -422,7 +428,7 @@ func noteFrontmatter(text string) (tags []string, body string, ok bool) {
 		}
 		break
 	}
-	return tags, strings.Join(lines[end+1:], "\n"), true
+	return tags, strings.Join(lines[end+1:], "\n"), ""
 }
 
 // decCandidate is a proposed register row made from a chartroom note (Date "" = no date in the note).
@@ -453,15 +459,38 @@ func decCandidates(notesDir string, rows []decRow) []decCandidate {
 	var out []decCandidate
 	for _, e := range ents {
 		title, isMd := strings.CutSuffix(e.Name(), ".md")
-		if !isMd || !e.Type().IsRegular() || named[title] {
+		if !isMd || named[title] {
+			continue
+		}
+		warn := func(reason string) {
+			fmt.Fprintf(os.Stderr, "day: %s übersprungen: %s\n", mask(e.Name(), 0, false), reason)
+		}
+		if !e.Type().IsRegular() {
+			warn("keine reguläre Datei")
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(notesDir, e.Name()))
 		if err != nil {
+			warn("nicht lesbar: " + mask(err.Error(), textMax, false))
 			continue
 		}
-		tags, body, ok := noteFrontmatter(string(b))
-		if !ok || !containsStr(tags, "type/decision") || !containsStr(tags, "status/decided") {
+		tags, body, problem := noteFrontmatter(string(b))
+		if problem != "" {
+			warn(problem)
+			continue
+		}
+		if !containsStr(tags, "type/decision") || !containsStr(tags, "status/decided") {
+			for _, tag := range tags {
+				lower := strings.ToLower(tag)
+				if tag != lower && (lower == "type/decision" || lower == "status/decided") {
+					warn("Entscheidungs-Tags müssen kleingeschrieben sein")
+					break
+				}
+			}
+			continue
+		}
+		if strings.Contains(title, " | ") {
+			warn("Titel enthält ' | '")
 			continue
 		}
 		c := decCandidate{Title: title, Text: "(kein Text)"}
