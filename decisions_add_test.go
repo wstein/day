@@ -389,6 +389,24 @@ func TestAddStaleLiveLock(t *testing.T) {
 	}
 }
 
+func TestAddPreservesRegisterMode(t *testing.T) {
+	_, dir := decWS(t, decBase)
+	reg := filepath.Join(dir, decisionsFile)
+	if err := os.Chmod(reg, 0640); err != nil {
+		t.Fatal(err)
+	}
+	if rc, _, stderr := runDayOut(t, t.TempDir(), nil, addArgs(dir, nil)...); rc != 0 {
+		t.Fatalf("rc=%d stderr=%q", rc, stderr)
+	}
+	st, err := os.Stat(reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0640 {
+		t.Fatalf("mode=%04o, want 0640", st.Mode().Perm())
+	}
+}
+
 func TestAddYoungDeadLock(t *testing.T) {
 	_, dir := decWS(t, decBase)
 	lock := filepath.Join(dir, decLockFile)
