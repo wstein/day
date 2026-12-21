@@ -496,6 +496,36 @@ func checkInterrupt(ctx context.Context) {
 	}
 }
 
+// readInterruptibly keeps the command's cleanup on the main goroutine even if an input
+// producer stalls in open or read. The worker only reads and publishes to a buffered
+// channel; if the underlying OS read cannot be cancelled, process exit ends it.
+func readInterruptibly(ctx context.Context, readInput func() ([]byte, error)) ([]byte, error) {
+	if ctx.Done() == nil {
+		return readInput()
+	}
+	checkInterrupt(ctx)
+	type readResult struct {
+		data []byte
+		err  error
+	}
+	done := make(chan readResult, 1)
+	go func() {
+		data, err := readInput()
+		done <- readResult{data, err}
+	}()
+	select {
+	case <-ctx.Done():
+		panic(context.Cause(ctx))
+	case r := <-done:
+		checkInterrupt(ctx)
+		return r.data, r.err
+	}
+}
+
+func readFileContext(ctx context.Context, path string) ([]byte, error) {
+	return readInterruptibly(ctx, func() ([]byte, error) { return os.ReadFile(path) })
+}
+
 // sigErr: day itself was interrupted; exit code 128+signal, nothing is written.
 type sigErr struct{ sig os.Signal }
 
@@ -522,7 +552,7 @@ func loadStw(ctx context.Context, a args) (*stwDoc, error) {
 	var data []byte
 	switch a.file {
 	case "-":
-		b, err := readLimited(os.Stdin)
+		b, err := readInterruptibly(ctx, func() ([]byte, error) { return readLimited(os.Stdin) })
 		if err != nil {
 			return nil, errors.New("Standardeingabe nicht lesbar: " + oneLine(err.Error(), textMax))
 		}
@@ -546,12 +576,14 @@ func loadStw(ctx context.Context, a args) (*stwDoc, error) {
 			return d, err
 		}
 	default:
-		f, err := os.Open(a.file)
-		if err != nil {
-			panic(die("Eingabedatei nicht lesbar: " + err.Error()))
-		}
-		defer f.Close()
-		b, err := readLimited(f)
+		b, err := readInterruptibly(ctx, func() ([]byte, error) {
+			f, err := os.Open(a.file)
+			if err != nil {
+				return nil, err
+			}
+			defer f.Close()
+			return readLimited(f)
+		})
 		if err != nil {
 			panic(die("Eingabedatei nicht lesbar: " + err.Error()))
 		}
@@ -649,7 +681,7 @@ func writeAtomicTmp(ctx context.Context, path string, data []byte, pattern strin
 }
 
 // overview prints Jetzt/Heute/Wartet auf Owner in short form (the text up to "; Fertig wenn") and the ledger count.
-func overview(lines []string, dir, today string) {
+func overview(ctx context.Context, lines []string, dir, today string) {
 	sm := sections(lines)
 	fmt.Println("Plan (DAYBOARD.md):")
 	for i := 0; i < 3; i++ {
@@ -678,7 +710,7 @@ func overview(lines []string, dir, today string) {
 			fmt.Println("  - " + it)
 		}
 	}
-	lf, open, old := checkLedger(dir, today)
+	lf, open, old := checkLedgerContext(ctx, dir, today)
 	extra := ""
 	if len(lf) > 0 {
 		extra = fmt.Sprintf(" (%d ungültige Zeilen, siehe day check)", len(lf))
@@ -688,8 +720,8 @@ func overview(lines []string, dir, today string) {
 
 // boardStructure reads DAYBOARD.md and returns its lines and the marker positions (-1 without markers); a damaged
 // marker structure aborts (exit 2).
-func boardStructure(bp string) (raw string, lines []string, bi, ei int) {
-	raw = read(bp)
+func boardStructure(ctx context.Context, bp string) (raw string, lines []string, bi, ei int) {
+	raw = readTextContext(ctx, bp)
 	lines = strings.Split(raw, "\n")
 	b, en := findMarkers(lines)
 	bi, ei = -1, -1
@@ -706,7 +738,7 @@ func cmdBriefing(a args) int {
 	ctx, stop := interruptContext()
 	defer stop()
 	bp := filepath.Join(a.dir, "DAYBOARD.md")
-	_, bl, _, _ := boardStructure(bp) // fail fast on a damaged board before stw runs
+	_, bl, _, _ := boardStructure(ctx, bp) // fail fast on a damaged board before stw runs
 	if !active.headRe().MatchString(strings.TrimRight(bl[0], "\r")) {
 		if o := otherHead(bl[0]); o != "" {
 			panic(rejection(wrongBoardLang(o)))
@@ -723,7 +755,7 @@ func cmdBriefing(a args) int {
 	for try := 0; ; try++ {
 		var raw string
 		var bi, ei int
-		raw, lines, bi, ei = boardStructure(bp)
+		raw, lines, bi, ei = boardStructure(ctx, bp)
 		block, failLine = nil, ""
 		switch {
 		case err == nil:
@@ -748,7 +780,7 @@ func cmdBriefing(a args) int {
 		if text == raw {
 			break
 		}
-		if now := read(bp); now != raw {
+		if now := readTextContext(ctx, bp); now != raw {
 			if try >= 2 {
 				panic(die("DAYBOARD.md ändert sich laufend, nichts geschrieben"))
 			}
@@ -760,8 +792,13 @@ func cmdBriefing(a args) int {
 	}
 	if wrote == "" {
 		checkInterrupt(ctx)
+	} else {
+		// After the commit point, restore the normal signal disposition. The board
+		// has already been written, so a later signal cannot be reported as a rollback.
+		stop()
+		ctx = context.Background()
 	}
-	overview(lines, a.dir, a.date)
+	overview(ctx, lines, a.dir, a.date)
 	fmt.Println()
 	if failLine != "" {
 		fmt.Println(failLine)

@@ -10,6 +10,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -64,7 +65,11 @@ func git(cwd string, ident []string, ok bool, args ...string) result {
 }
 
 func read(path string) string {
-	b, err := os.ReadFile(path)
+	return readTextContext(context.Background(), path)
+}
+
+func readTextContext(ctx context.Context, path string) string {
+	b, err := readFileContext(ctx, path)
 	if err != nil {
 		panic(die("nicht lesbar: " + err.Error()))
 	}
@@ -443,7 +448,11 @@ var (
 // space/tab/CR, leading indentation and a UTF-8 BOM are tolerated. It returns the findings (with line numbers), the
 // number of open entries and the entries older than ledgerDays days.
 func checkLedger(dir, today string) (findings []string, open int, old []string) {
-	b, err := os.ReadFile(filepath.Join(dir, ledgerFile))
+	return checkLedgerContext(context.Background(), dir, today)
+}
+
+func checkLedgerContext(ctx context.Context, dir, today string) (findings []string, open int, old []string) {
+	b, err := readFileContext(ctx, filepath.Join(dir, ledgerFile))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return

@@ -288,12 +288,12 @@ func checkDecisions(dir, chartroom, today string) (findings []string, st decStat
 }
 
 // readRegister returns the text of dir/DECISIONS.md; a missing file is an error (exit 2).
-func readRegister(dir string) string {
+func readRegister(ctx context.Context, dir string) string {
 	p := filepath.Join(dir, decisionsFile)
 	if !exists(p) {
 		panic(die(decisionsFile + " fehlt: " + p))
 	}
-	text := read(p)
+	text := readTextContext(ctx, p)
 	first, _, _ := strings.Cut(text, "\n")
 	if o := otherTitle(first, "decisions_title"); o != "" {
 		panic(rejection(decisionsFile + ": " + registerLangMsg(o)))
@@ -333,7 +333,7 @@ func cmdDecisions(a args) int {
 
 // decList prints the rows that pass the filters (status, scope, since), in file order.
 func decList(a args) int {
-	rows, findings := checkDecisionsText(readRegister(a.dir), filepath.Dir(a.dir), a.chartroom, a.date)
+	rows, findings := checkDecisionsText(readRegister(context.Background(), a.dir), filepath.Dir(a.dir), a.chartroom, a.date)
 	if len(findings) > 0 {
 		fmt.Fprintf(os.Stderr, "day: Warnung: %s hat %d Verstöße (day check zeigt sie)\n", decisionsFile, len(findings))
 	}
@@ -549,7 +549,7 @@ func containsStr(l []string, s string) bool {
 
 // decFromChartroom prints proposed rows for decided chartroom notes that the register does not name. It writes nothing.
 func decFromChartroom(a args) int {
-	rows, _ := checkDecisionsText(readRegister(a.dir), filepath.Dir(a.dir), a.chartroom, a.date)
+	rows, _ := checkDecisionsText(readRegister(context.Background(), a.dir), filepath.Dir(a.dir), a.chartroom, a.date)
 	cands := decCandidates(a.chartroom, rows)
 	if len(cands) == 0 {
 		fmt.Println("keine Kandidaten")
@@ -602,7 +602,7 @@ func lockRegister(ctx context.Context, dir string) func() {
 			panic(die("nicht schreibbar: " + err.Error()))
 		}
 		if st, serr := os.Stat(p); serr == nil && time.Since(st.ModTime()) > decLockStale {
-			data, err := os.ReadFile(p)
+			data, err := readFileContext(ctx, p)
 			pid, parseErr := strconv.Atoi(strings.TrimSpace(string(data)))
 			if err != nil || parseErr != nil || pid <= 0 || pid > 2147483647 || !processAlive(pid) {
 				// Ensure the path still identifies the stale lock we examined.
@@ -671,7 +671,7 @@ func decAdd(a args) int {
 	}
 	checkInterrupt(ctx)
 	path := filepath.Join(a.dir, decisionsFile)
-	text := readRegister(a.dir)
+	text := readRegister(ctx, a.dir)
 	rows, _ := checkDecisionsText(text, filepath.Dir(a.dir), a.chartroom, a.date)
 	id := nextDecisionID(rows, a.date)
 	repl := "-"
