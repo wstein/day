@@ -106,3 +106,15 @@ func TestSupersedeChain(t *testing.T) {
 		t.Errorf("findings: %v", f)
 	}
 }
+
+func TestSupersedeRevokedRefused(t *testing.T) {
+	base := strings.Replace(decBase, "owner | decided | day | D-20261103-02", "owner | revoked | day | D-20261103-02", 1)
+	_, dir := decWS(t, base)
+	rc, out, stderr := supersede(t, dir, "D-20261104-01", nil)
+	if rc != 1 || !strings.Contains(out, "ist revoked und wird nicht ersetzt") {
+		t.Fatalf("rc=%d out=%q stderr=%q", rc, out, stderr)
+	}
+	if readFile(t, filepath.Join(dir, decisionsFile)) != base {
+		t.Fatal("register modified")
+	}
+}
