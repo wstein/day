@@ -130,14 +130,24 @@ type stwDoc struct {
 		Repos     *int `json:"repos"`
 		Attention *int `json:"attention"`
 	} `json:"summary"`
-	Totals     *stwCounts   `json:"totals"`
-	Github     *bool        `json:"github"`
-	GithubNote *string      `json:"github_note"`
-	Actions    *[]stwAction `json:"actions"`
-	Notices    *[]stwNotice `json:"notices"`
+	Totals        *stwCounts   `json:"totals"`
+	Github        *bool        `json:"github"`
+	GithubNote    *string      `json:"github_note"`
+	Actions       *[]stwAction `json:"actions"`
+	Notices       *[]stwNotice `json:"notices"`
+	RejectedPaths []struct {
+		Path   string `json:"path"`
+		Reason string `json:"reason"`
+	} `json:"rejected_paths"`
 }
 
-func (r stwRepo) name() string { return *r.Name }
+func displayRepoName(name string) string {
+	if name == "." || name == ".:" {
+		return "(root)"
+	}
+	return name
+}
+func (r stwRepo) name() string { return displayRepoName(*r.Name) }
 
 // parseStw checks the schema version and the required fields; the error text is the reason shown to the owner.
 func parseStw(data []byte) (*stwDoc, error) {
@@ -243,7 +253,7 @@ func actionItems(d *stwDoc) []string {
 		}
 		sort.SliceStable(acts, func(i, j int) bool { return rank(acts[i].Priority) < rank(acts[j].Priority) })
 		for _, a := range acts {
-			out = append(out, fmt.Sprintf("%s %s %s: %s", safe(a.Priority, 10), safe(a.Category, 30), safe(a.Repo, nameMax), safe(a.Title, textMax)))
+			out = append(out, fmt.Sprintf("%s %s %s: %s", safe(a.Priority, 10), safe(a.Category, 30), safe(displayRepoName(a.Repo), nameMax), safe(a.Title, textMax)))
 		}
 		return out
 	}
@@ -272,20 +282,24 @@ func noticeItems(d *stwDoc) []string {
 		for _, n := range *d.Notices {
 			out = append(out, safe(n.Code, 30)+": "+safe(n.Message, textMax))
 		}
-		return out
-	}
-	if d.GithubNote != nil && *d.GithubNote != "" {
+	} else if d.GithubNote != nil && *d.GithubNote != "" {
 		out = append(out, safe(*d.GithubNote, textMax))
 	}
 	for _, r := range *d.Repos {
 		n := safe(r.name(), nameMax)
+		if r.Error != nil {
+			out = append(out, n+": "+safe(*r.Error, textMax))
+		}
 		switch {
-		case r.PullRequests != nil && r.PullRequests.Error != nil:
+		case d.Notices == nil && r.PullRequests != nil && r.PullRequests.Error != nil:
 			out = append(out, n+": "+active.w("stw_prs_not_read")+" ("+safe(*r.PullRequests.Error, textMax)+")")
 		}
-		if r.Error == nil && r.Counts != nil && r.Counts.Issues != nil && r.Counts.Issues.State == "failed" {
+		if d.Notices == nil && r.Error == nil && r.Counts != nil && r.Counts.Issues != nil && r.Counts.Issues.State == "failed" {
 			out = append(out, n+": "+active.w("stw_issues_not_read"))
 		}
+	}
+	for _, rejected := range d.RejectedPaths {
+		out = append(out, active.w("stw_rejected_path")+" "+safe(rejected.Path, nameMax)+": "+safe(rejected.Reason, textMax))
 	}
 	return out
 }

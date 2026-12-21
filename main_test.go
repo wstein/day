@@ -288,3 +288,23 @@ func TestLedgerShortComments(t *testing.T) {
 		t.Fatal(findings)
 	}
 }
+
+func TestBriefingRepositoryNotices(t *testing.T) {
+	for _, c := range []struct{ name, json, want string }{
+		{"root", `{"schema_version":2,"command":"status","summary":{},"repos":[{"name":".","reasons":["staged"]}]}`, "- (root): staged"},
+		{"go root", `{"schema_version":2,"command":"status","summary":{},"repos":[{"name":".:","reasons":["staged"]}]}`, "- (root): staged"},
+		{"error", `{"schema_version":2,"command":"status","summary":{},"repos":[{"name":"sub","error":"cannot read repo"}]}`, "- sub: cannot read repo"},
+		{"rejected", `{"schema_version":2,"command":"status","summary":{},"repos":[],"rejected_paths":[{"path":"bad/path","reason":"invalid path"}]}`, "- Abgelehnter Pfad bad/path: invalid path"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, err := parseStw([]byte(c.json))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := strings.Join(renderStw(d, "2026-12-21 12:00"), "\n")
+			if !strings.Contains(got, c.want) {
+				t.Fatalf("missing %q in %s", c.want, got)
+			}
+		})
+	}
+}

@@ -21,6 +21,7 @@
   "stw_no_counts": "no counts in the JSON",
   "stw_attention": "Repos needing attention",
   "stw_actions": "Action items",
+  "stw_rejected_path": "Rejected path",
   "stw_notes_derived": "Notes (derived, %d):",
   "stw_notes": "Notes (%d):",
   "stw_none": "none",

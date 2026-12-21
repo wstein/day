@@ -469,7 +469,7 @@ brun "$FX/rust-notices.json" --dir "$B2"
 chk "briefing failed: ? statt 0" has "$(cat "$B2/DAYBOARD.md")" "- alpha: PRs ? | Issues ? | Branches ?/? | Worktrees ? | Stash ?"
 chk "briefing failed: Issues failed bei ok-PRs" has "$(cat "$B2/DAYBOARD.md")" "- gamma: PRs 1 (bot 0) | Issues ? | Branches 3/3"
 chk "briefing failed: Total ?" has "$(cat "$B2/DAYBOARD.md")" "- Gesamt: PRs ? | Issues ? | Branches ?/? | Worktrees ? | Stash ?"
-chk "briefing Hinweise: Anzahl" has "$(cat "$B2/DAYBOARD.md")" "Hinweise (abgeleitet, 4):"
+chk "briefing Hinweise: Anzahl" has "$(cat "$B2/DAYBOARD.md")" "Hinweise (abgeleitet, 5):"
 chk "briefing Hinweise: PR-Fehler mit Text" has "$(cat "$B2/DAYBOARD.md")" "- beta: Pull Requests nicht gelesen (rate limit exceeded)"
 chk "briefing Hinweise: Issues nicht gelesen" has "$(cat "$B2/DAYBOARD.md")" "- gamma: Issues nicht gelesen"
 chk "briefing Hinweise: GitHub-Notiz" has "$(cat "$B2/DAYBOARD.md")" "- token has no read access to some repositories"
@@ -632,7 +632,7 @@ OUT=$(PATH="$T/stub/fail:$PATH" "$DAY" briefing --dir "$B10" --date 2026-11-11 -
 chk "stw scheitert: exit 0, Exit-Code und stderr in der Zeile" eq "$RC$(has "$OUT" 'stw status nicht verfügbar: stw endete mit Exit 3: boom' && echo y)" "0y"
 mkstub e1 'cat "'"$FX"'/rust-notices.json"; exit 1'
 OUT=$(PATH="$T/stub/e1:$PATH" "$DAY" briefing --dir "$B10" --date 2026-11-11 --time 14:05 2>&1); RC=$?
-chk "stw Exit 1 mit gültigem JSON: wird gelesen" eq "$RC$(has "$(cat "$B10/DAYBOARD.md")" 'Hinweise (abgeleitet, 4):' && echo y)" "0y"
+chk "stw Exit 1 mit gültigem JSON: wird gelesen" eq "$RC$(has "$(cat "$B10/DAYBOARD.md")" 'Hinweise (abgeleitet, 5):' && echo y)" "0y"
 mkstub e1b 'echo "kein json"; exit 1'
 OUT=$(PATH="$T/stub/e1b:$PATH" "$DAY" briefing --dir "$B10" --date 2026-11-11 --time 14:05 2>&1); RC=$?
 chk "stw Exit 1 ohne JSON: Fehlerzeile" eq "$RC$(has "$OUT" 'stw status nicht verfügbar: stw endete mit Exit 1' && echo y)" "0y"

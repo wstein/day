@@ -21,6 +21,7 @@
   "stw_no_counts": "keine Zähler im JSON",
   "stw_attention": "Repos mit Aufmerksamkeit",
   "stw_actions": "Handlungspunkte",
+  "stw_rejected_path": "Abgelehnter Pfad",
   "stw_notes_derived": "Hinweise (abgeleitet, %d):",
   "stw_notes": "Hinweise (%d):",
   "stw_none": "keine",
