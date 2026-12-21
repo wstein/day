@@ -26,7 +26,7 @@ const (
 var langKeys = []string{
 	"sec_now", "sec_today", "sec_waiting", "sec_parked", "sec_done",
 	"head_word", "board_rules", "board_limits", "done_when",
-	"logbook_title", "logbook_note", "backlog_rules", "ledger_title", "decisions_title", "superseded_by",
+	"logbook_title", "logbook_note", "backlog_rules", "ledger_title", "decisions_title", "superseded_by", "atomic_dir_sync_failed",
 	"stw_heading", "stw_stand", "stw_source", "stw_counts", "stw_no_counts", "stw_attention", "stw_actions", "stw_notes_derived", "stw_notes", "stw_none", "stw_more", "stw_sum_ok", "stw_sum_att", "stw_no_github", "stw_missing", "stw_stale", "stw_prs_not_read", "stw_issues_not_read", "stw_rejected_path", "stw_summary", "stw_all",
 }
 

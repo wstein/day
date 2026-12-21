@@ -14,6 +14,7 @@
   "ledger_title": "# Schuldenbuch",
   "decisions_title": "# Entscheidungsregister",
   "superseded_by": "ersetzt durch",
+  "atomic_dir_sync_failed": "Datei wurde geschrieben, Verzeichnis-Sync fehlgeschlagen",
   "stw_heading": "## stw-Fakten",
   "stw_stand": "Stand",
   "stw_source": "Quelle",

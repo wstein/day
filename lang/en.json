@@ -14,6 +14,7 @@
   "ledger_title": "# Debt ledger",
   "decisions_title": "# Decision register",
   "superseded_by": "superseded by",
+  "atomic_dir_sync_failed": "File was written, directory sync failed",
   "stw_heading": "## stw facts",
   "stw_stand": "As of",
   "stw_source": "source",

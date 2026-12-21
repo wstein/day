@@ -684,7 +684,7 @@ func writeAtomicTmp(ctx context.Context, path string, data []byte, pattern strin
 		panic(die("nicht schreibbar: " + err.Error()))
 	}
 	if err := syncDirectory(filepath.Dir(real)); err != nil {
-		panic(die("Verzeichnis-Sync nach Rename: " + err.Error()))
+		panic(die(active.w("atomic_dir_sync_failed") + ": " + err.Error()))
 	}
 }
 
