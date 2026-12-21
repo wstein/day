@@ -308,3 +308,31 @@ func TestBriefingRepositoryNotices(t *testing.T) {
 		})
 	}
 }
+
+func TestBriefingRejectedPathsPreferNotices(t *testing.T) {
+	const paths = `,"rejected_paths":[{"path":"sub/x","reason":"a component is a symbolic link"}]`
+	const rejectedNotice = `,{"code":"rejected-path","source":"submodules","repos":[],"message":"submodule path not accepted: sub/x: a component is a symbolic link","count":1}`
+	const extraNotice = `{"code":"offline","message":"GitHub not read"}`
+	for _, c := range []struct {
+		name, fields, want string
+		count              int
+	}{
+		{"no notices", paths, "- Abgelehnter Pfad sub/x: a component is a symbolic link", 1},
+		{"empty notices", `,"notices":[]` + paths, "- Abgelehnter Pfad sub/x: a component is a symbolic link", 1},
+		{"unrelated notice", `,"notices":[` + extraNotice + `]` + paths, "- Abgelehnter Pfad sub/x: a component is a symbolic link", 2},
+		{"both representations", `,"notices":[` + extraNotice + rejectedNotice + `]` + paths, "- rejected-path: submodule path not accepted: sub/x: a component is a symbolic link", 2},
+		{"notice only", `,"notices":[` + extraNotice + rejectedNotice + `]`, "- rejected-path: submodule path not accepted: sub/x: a component is a symbolic link", 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, err := parseStw([]byte(`{"schema_version":2,"command":"status","summary":{},"repos":[]` + c.fields + `}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := noticeItems(d)
+			rendered := strings.Join(renderStw(d, "2026-12-21 12:00"), "\n")
+			if len(got) != c.count || strings.Count(rendered, "sub/x") != 1 || !strings.Contains(rendered, c.want) {
+				t.Fatalf("want %d notices and one %q; got %d: %s", c.count, c.want, len(got), rendered)
+			}
+		})
+	}
+}

@@ -108,7 +108,7 @@ type stwRepo struct {
 	} `json:"pull_requests"`
 }
 
-// stwAction and stwNotice only exist in the Go engine's schema 2 (the Rust stw has no such arrays and derives both).
+// Go stw supplies actions and notices; Rust stw also supplies notices in newer versions.
 type stwAction struct {
 	Priority string `json:"priority"`
 	Category string `json:"category"`
@@ -277,8 +277,12 @@ func (d *stwDoc) fromActions() bool { return d.Actions != nil }
 
 func noticeItems(d *stwDoc) []string {
 	var out []string
+	hasRejectedNotices := false
 	if d.Notices != nil {
 		for _, n := range *d.Notices {
+			if n.Code == "rejected-path" {
+				hasRejectedNotices = true
+			}
 			out = append(out, safe(n.Code, 30)+": "+safe(n.Message, textMax))
 		}
 	} else if d.GithubNote != nil && *d.GithubNote != "" {
@@ -297,8 +301,12 @@ func noticeItems(d *stwDoc) []string {
 			out = append(out, n+": "+active.w("stw_issues_not_read"))
 		}
 	}
-	for _, rejected := range d.RejectedPaths {
-		out = append(out, active.w("stw_rejected_path")+" "+safe(rejected.Path, nameMax)+": "+safe(rejected.Reason, textMax))
+	// Current stw includes the same rejected paths in its notices array. The
+	// structured field is a fallback for documents without rejected-path notices.
+	if !hasRejectedNotices {
+		for _, rejected := range d.RejectedPaths {
+			out = append(out, active.w("stw_rejected_path")+" "+safe(rejected.Path, nameMax)+": "+safe(rejected.Reason, textMax))
+		}
 	}
 	return out
 }
