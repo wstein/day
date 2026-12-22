@@ -269,7 +269,11 @@ func TestDecisionsNoteTitleWithDots(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(chartroom, "a"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, note := range []string{"a..b.md", "...md", "../x.md", "b.md"} {
+	notes := []string{"a..b.md", "...md", "../x.md", "b.md"}
+	if filepath.Separator == '/' {
+		notes = append(notes, `a\..\b.md`)
+	}
+	for _, note := range notes {
 		if err := os.WriteFile(filepath.Join(chartroom, note), []byte("x\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
