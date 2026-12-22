@@ -242,7 +242,7 @@ func decSourceFinding(r decRow, workspace, chartroom string) string {
 	}
 	if m := decNoteRe.FindStringSubmatch(src); m != nil {
 		title := m[1]
-		if strings.ContainsAny(title, "/\\\x00") || strings.Contains(title, "..") || !isFile(filepath.Join(chartroom, title+".md")) {
+		if strings.ContainsAny(title, "/\\\x00") || title == ".." || !isFile(filepath.Join(chartroom, title+".md")) {
 			return "Chartroom-Notiz `" + title + "` nicht gefunden"
 		}
 		return ""

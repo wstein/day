@@ -53,7 +53,7 @@ toward the section limits. `day` never writes it.
 `decided`, `superseded` and `revoked`; `coordinator` or `agent:<role>` for `proposed`. Scope: `global`, `workspace` or a project
 name. `replaces` is an earlier ID or `-`. The statement may contain ` | `; the source is the part after the LAST ` | `:
 `chat YYYY-MM-DD` (same date as the row), a path relative to the workspace (the parent of the dayboard folder; no `..`, not
-absolute) or `[[Title]]` of a note `<chartroom>/<Title>.md`. A replaced row stays, has the status `superseded` and says
+absolute) or `[[Title]]` of a note `<chartroom>/<Title>.md` (the title may contain `..`, but it is no path: no `/`, no `\`, not `..` itself). A replaced row stays, has the status `superseded` and says
 `ersetzt durch <ID>` in its statement; every `superseded` row has a successor.
 
 `day check` validates the file when it exists (nothing otherwise): format, comment block, valid UTF-8 without BOM, no CR, no trailing space or tab, no control

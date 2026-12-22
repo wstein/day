@@ -261,3 +261,23 @@ func TestDecisionSourceAtWorkspaceRoot(t *testing.T) {
 		t.Fatal(findings)
 	}
 }
+
+// A note title may contain "..", but never names a path: every target below exists as a file.
+func TestDecisionsNoteTitleWithDots(t *testing.T) {
+	ws, _ := decWS(t, "")
+	chartroom := filepath.Join(ws, "chartroom", "notes")
+	if err := os.Mkdir(filepath.Join(chartroom, "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range []string{"a..b.md", "...md", "../x.md", "b.md"} {
+		if err := os.WriteFile(filepath.Join(chartroom, note), []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for title, allowed := range map[string]bool{"a..b": true, "..": false, "../x": false, "a/../b": false, `a\..\b`: false} {
+		got := decSourceFinding(decRow{Source: "[[" + title + "]]"}, ws, chartroom)
+		if (got == "") != allowed {
+			t.Errorf("title %q: finding %q, allowed %v", title, got, allowed)
+		}
+	}
+}
