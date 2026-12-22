@@ -336,3 +336,51 @@ func TestBriefingRejectedPathsPreferNotices(t *testing.T) {
 		})
 	}
 }
+
+func TestReplaceBlockWithoutMarkersKeepsCRLF(t *testing.T) {
+	original := "# Dayboard\r\n\r\nOwner planning\r\n\r\n"
+	got := replaceBlock(strings.Split(original, "\n"), -1, -1, []string{"- fixture facts"}, true)
+	if strings.Count(got, begin) != 1 || strings.Count(got, end) != 1 {
+		t.Fatalf("markers: %q", got)
+	}
+	if !strings.HasPrefix(got, strings.TrimRight(original, "\r\n")+"\r\n") {
+		t.Fatalf("planning changed: %q", got)
+	}
+	if strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") {
+		t.Fatalf("bare LF in markerless CRLF board: %q", got)
+	}
+}
+
+func TestParseStwRealFixtures(t *testing.T) {
+	cases := []struct {
+		name        string
+		unsupported bool
+	}{
+		{"real-rust.json", false},
+		{"real-rust-offline.json", false},
+		{"real-go.json", false},
+		{"real-go-installed.json", false},
+		{"real-go-offline-schema1.json", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("testdata", "stw", c.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc, err := parseStw(data)
+			if c.unsupported {
+				if err == nil || !strings.Contains(err.Error(), "schema_version 1 gelesen, 2 erwartet") {
+					t.Fatalf("unsupported real fixture: doc=%+v err=%v", doc, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if doc.Command == nil || *doc.Command != "status" || doc.Repos == nil || len(*doc.Repos) != 2 {
+				t.Fatalf("real fixture fields: %+v", doc)
+			}
+		})
+	}
+}
