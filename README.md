@@ -49,7 +49,7 @@ toward the section limits. `day` never writes it.
 
     - <ID> | <YYYY-MM-DD> | <decider> | <status> | <scope> | <replaces> | <statement> | <source>
 
-`ID` is `D-YYYYMMDD-NN` (the date of the row, NN from 01 without gaps per day, ascending in the file). Decider: `owner` for
+`ID` is `D-YYYYMMDD-NN` (the date of the row, NN from 01 without gaps per day, three digits from 100 on up to 999, ascending by number in the file). Decider: `owner` for
 `decided`, `superseded` and `revoked`; `coordinator` or `agent:<role>` for `proposed`. Scope: `global`, `workspace` or a project
 name. `replaces` is an earlier ID or `-`. The statement may contain ` | `; the source is the part after the LAST ` | `:
 `chat YYYY-MM-DD` (same date as the row), a path relative to the workspace (the parent of the dayboard folder; no `..`, not

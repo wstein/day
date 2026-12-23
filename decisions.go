@@ -39,7 +39,8 @@ type decStats struct {
 }
 
 var (
-	decIDRe    = regexp.MustCompile(`^D-(\d{8})-(\d{2})$`)
+	// two digits up to 99, then three without a leading zero: a number has one spelling
+	decIDRe    = regexp.MustCompile(`^D-(\d{8})-(\d{2}|[1-9]\d{2})$`)
 	decDateRe  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	decScopeRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	decAgentRe = regexp.MustCompile(`^agent:[a-z0-9-]+$`)
@@ -140,7 +141,8 @@ func checkDecisionsText(text, workspace, chartroom, today string) (rows []decRow
 			bad(n, "ungültige ID "+r.ID)
 			continue
 		}
-		day, nn := m[1], int(m[2][0]-'0')*10+int(m[2][1]-'0')
+		day := m[1]
+		nn, _ := strconv.Atoi(m[2])
 		switch {
 		case !validDate(r.Date):
 			bad(n, "ungültiges Datum "+r.Date)
@@ -150,7 +152,7 @@ func checkDecisionsText(text, workspace, chartroom, today string) (rows []decRow
 		if byID[r.ID] != nil {
 			bad(n, "doppelte ID "+r.ID)
 		}
-		key := fmt.Sprintf("%s-%02d", day, nn)
+		key := fmt.Sprintf("%s-%03d", day, nn) // compared as text, so all of one width
 		if haveLast && key <= lastKey {
 			bad(n, "IDs nicht aufsteigend bei "+r.ID)
 		}
@@ -650,8 +652,8 @@ func nextDecisionID(rows []decRow, date string) string {
 			}
 		}
 	}
-	if n >= 99 {
-		panic(die("mehr als 99 Entscheidungen an einem Tag: " + date))
+	if n >= 999 {
+		panic(die("mehr als 999 Entscheidungen an einem Tag: " + date))
 	}
 	return fmt.Sprintf("D-%s-%02d", day, n+1)
 }
