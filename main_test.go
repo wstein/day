@@ -351,6 +351,35 @@ func TestReplaceBlockWithoutMarkersKeepsCRLF(t *testing.T) {
 	}
 }
 
+func TestBriefingWithoutMarkersKeepsCRLF(t *testing.T) {
+	dir := t.TempDir()
+	board := filepath.Join(dir, "DAYBOARD.md")
+	original := "# Dayboard (Stand 2026-11-04)\r\n\r\n" +
+		"## Jetzt\r\n- Owner planning\r\n\r\n## Heute\r\n\r\n" +
+		"## Wartet auf Owner\r\n\r\n## Geparkt\r\n\r\n## Erledigt heute\r\n\r\n"
+	if err := os.WriteFile(board, []byte(original), 0644); err != nil {
+		t.Fatal(err)
+	}
+	fixture, err := filepath.Abs("testdata/stw/real-go.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc, stderr := runDay(t, dir, nil, "briefing", fixture, "--dir", dir, "--date", "2026-11-04", "--time", "10:00")
+	if rc != 0 {
+		t.Fatalf("briefing rc=%d stderr=%s", rc, stderr)
+	}
+	got := readFile(t, board)
+	if strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") {
+		t.Fatalf("bare LF in markerless CRLF board: %q", got)
+	}
+	if !strings.HasPrefix(got, original+begin+"\r\n") || !strings.HasSuffix(got, end+"\r\n") {
+		t.Fatalf("planning or appended block boundaries changed: %q", got)
+	}
+	if strings.Count(got, begin) != 1 || strings.Count(got, end) != 1 || !strings.Contains(got, "## stw-Fakten\r\n") {
+		t.Fatalf("expected one appended facts block: %q", got)
+	}
+}
+
 func TestParseStwRealFixtures(t *testing.T) {
 	cases := []struct {
 		name        string
