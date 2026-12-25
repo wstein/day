@@ -718,6 +718,10 @@ func overview(ctx context.Context, lines []string, dir, today string) {
 			fmt.Println("  - " + it)
 		}
 	}
+	if _, err := os.Stat(filepath.Join(dir, ledgerFile)); os.IsNotExist(err) {
+		fmt.Println("Schuldenbuch: keine " + ledgerFile)
+		return
+	}
 	lf, open, old := checkLedgerContext(ctx, dir, today)
 	extra := ""
 	if len(lf) > 0 {

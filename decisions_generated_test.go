@@ -87,3 +87,24 @@ func TestMissingIgnoredRegisterIsNotCreated(t *testing.T) {
 		t.Error("the register was created")
 	}
 }
+
+// A missing ledger is not "0 open": it may only not be generated yet.
+func TestBriefingNamesMissingLedger(t *testing.T) {
+	_, dir := decWS(t, "")
+	js, err := filepath.Abs(filepath.Join("testdata", "stw", "rust-online.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"briefing", js, "--print", "--dir", dir, "--date", "2026-11-18", "--time", "10:00"}
+	rc, out, errOut := runDayOut(t, t.TempDir(), nil, args...)
+	if rc != 0 || !strings.Contains(out, "Schuldenbuch: keine debt-ledger.md\n") {
+		t.Fatalf("missing: rc %d, out %q, err %q", rc, out, errOut)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ledgerFile), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rc, out, errOut = runDayOut(t, t.TempDir(), nil, args...)
+	if rc != 0 || !strings.Contains(out, "Schuldenbuch: 0 offen, 0 älter als 3 Tage\n") {
+		t.Fatalf("empty: rc %d, out %q, err %q", rc, out, errOut)
+	}
+}

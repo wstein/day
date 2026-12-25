@@ -658,7 +658,7 @@ chk "Überblick: Eintrag ohne Fertig-wenn-Teil" has "$OUT" "  - Owner: Dies prü
 chk "Überblick: Fertig-wenn-Teil weg" eq "$(printf '%s\n' "$OUT" | sed -n '/^Plan/,/^Schuld/p' | grep -c 'Fertig wenn')" 0
 chk "Überblick: Steuerzeichen maskiert" has "$OUT" '  - Merge \x1b[31mPR'
 chk "Überblick: Heute leer" has "$OUT" "Heute: leer"
-chk "Überblick: Reihenfolge Plan, Schuldenbuch, Block" eq "$(printf '%s\n' "$OUT" | grep -n -e '^Plan' -e '^Schuldenbuch' -e '^## stw-Fakten' | cut -d: -f2- | tr '\n' '|')" "Plan (DAYBOARD.md):|Schuldenbuch: 0 offen, 0 älter als 3 Tage|## stw-Fakten|"
+chk "Überblick: Reihenfolge Plan, Schuldenbuch, Block" eq "$(printf '%s\n' "$OUT" | grep -n -e '^Plan' -e '^Schuldenbuch' -e '^## stw-Fakten' | cut -d: -f2- | tr '\n' '|')" "Plan (DAYBOARD.md):|Schuldenbuch: keine debt-ledger.md|## stw-Fakten|"
 # stw-Aufruf: Arbeitsverzeichnis, Schema 1 bei --offline, Fehlerfälle
 WS14="$T/ws14"; mkdir -p "$WS14/dayboard" "$T/elsewhere"; mkboard "$WS14/dayboard" 2026-11-11 0 0 0
 mkstub pwd 'pwd -P > "'"$T"'/stub.pwd"; cat "'"$FX"'/rust-online.json"'
