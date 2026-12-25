@@ -700,6 +700,7 @@ const usage = `usage: day [-h] {init,rollover,check,briefing,decisions} ...
              day decisions add --by owner|coordinator|agent:<rolle> --status proposed|decided --scope S --text "..." --source "..."
                                [--date JJJJ-MM-TT] [--supersedes ID] [--dry-run]   hängt EINE Zeile an (ID automatisch), prüft danach die ganze Datei;
                                bei einem Verstoß bleibt die Datei unverändert (Exit 1); decided nur mit --by owner
+                               ein erzeugtes, von Git ignoriertes Register wird nicht beschrieben (Exit 1)
                                --supersedes ID: die alte Zeile wird superseded (Aussage "...; ersetzt durch <neue ID>."), die neue trägt
                                die alte ID in Ersetzt; beides in einem Schreibvorgang; sonst wird keine Zeile geändert oder gelöscht
              day decisions from-chartroom   (nur lesen) Chartroom-Notizen mit type/decision und status/decided, die noch in keiner
