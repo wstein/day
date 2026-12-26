@@ -379,9 +379,13 @@ func cmdRollover(a args) int {
 		panic(rejection(fmt.Sprintf("Abschnitt `%s` fehlt (%s)", active.sec(4), langHint())))
 	}
 	s, e := se[0], se[1]
+	block, unclosed, _ := fences(lines, s, e)
 	var done []string
-	for _, l := range lines[s:e] {
-		if strings.TrimSpace(l) != "" {
+	for i := s; i < e; i++ {
+		if unclosed[i] {
+			panic(rejection(fmt.Sprintf("%s: Zeile %d: %s (nichts geschrieben)", active.sec(4), i+1, unclosedFence)))
+		}
+		if l := lines[i]; block[i] || strings.TrimSpace(l) != "" {
 			done = append(done, l)
 		}
 	}
@@ -588,14 +592,19 @@ func cmdCheck(a args) int {
 			continue
 		}
 		entries := 0
+		block, unclosed, skip := fences(lines, se[0], se[1])
 		for i := se[0]; i < se[1]; i++ {
 			l := lines[i]
 			if strings.TrimSpace(l) == "" {
 				continue
 			}
-			if strings.HasPrefix(l, "- ") {
+			switch {
+			case strings.HasPrefix(l, "- "):
 				entries++
-			} else {
+			case block[i] || skip[i]:
+			case unclosed[i]:
+				f = append(f, fmt.Sprintf("%s: Zeile %d: %s", n, i+1, unclosedFence))
+			default:
 				f = append(f, fmt.Sprintf("%s: Zeile %d ist kein einzeiliger Eintrag", n, i+1))
 			}
 			if c := utf8.RuneCountInString(l); c > maxLen {
